@@ -14,7 +14,7 @@ from dfrc_analysis.analysis.results import (
     PositionAnalysis,
     PositionNode,
 )
-from dfrc_analysis.positions.positions import get_chess960_position
+from dfrc_analysis.positions.positions import build_dfrc_board
 from dfrc_analysis.utils import calculate_subtree_size
 
 AnalysisTree = PositionNode
@@ -309,15 +309,7 @@ def analyse_dfrc_batch(
     chess_engine_logger = logging.getLogger("chess.engine")
     chess_engine_logger.setLevel(logging.DEBUG if verbose else logging.WARNING)
 
-    boards = []
-    for white_id, black_id in positions:
-        w_fen = get_chess960_position(white_id)
-        b_fen = get_chess960_position(black_id)
-        board = chess.Board(chess960=True)
-        board.set_fen(
-            f"{b_fen.lower()}/pppppppp/8/8/8/8/PPPPPPPP/{w_fen.upper()} w - - 0 1",
-        )
-        boards.append(board)
+    boards = [build_dfrc_board(white_id, black_id) for white_id, black_id in positions]
 
     logger.info(f"Preparing batch analysis for {len(boards)} positions...")
 

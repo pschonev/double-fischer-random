@@ -24,13 +24,32 @@ dependencies = [
 
 [tool.uv]
 package = true
-dev-dependencies = [
+default-groups = ["dev", "web"]
+
+[dependency-groups]
+dev = [
     "ruff>=0.6.4",
     "ipython>=8.21.0",
     "ipykernel>=6.29.2",
     "matplotlib>=3.8.3",
     "pytest>=8.3.4",
+    "poethepoet>=0.40.0",
 ]
+web = [
+    "fastapi>=0.115",
+    "uvicorn>=0.34",
+    "httpx>=0.28",
+]
+
+[tool.poe.tasks]
+web = { sequence = ["web-install", "web-build", "web-dev"] }
+web-install ={ cmd = "npm install", cwd = "frontend" }
+web-build = { cmd = "npm run build", cwd = "frontend" }
+web-api = "python -m dfrc_analysis.web"
+web-ui = { cmd = "npm run dev", cwd = "frontend" }
+scorecard = "python -m dfrc_analysis.sharpness.scorecard"
+kd-study = "python -m dfrc_analysis.sharpness.study"
+web-dev = { shell = "python -m dfrc_analysis.web & api=$!; trap 'kill $api' EXIT INT TERM; cd frontend && npm run dev" }
 
 [tool.pyright]
 typeCheckingMode = "basic"

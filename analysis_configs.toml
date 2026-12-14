@@ -11,3 +11,10 @@ analysis_depth_ply = 4
 stockfish_depth_per_ply = [35, 20, 20, 20]
 num_top_moves_per_ply = [5, 5, 5, 5]
 balanced_threshold = 45
+
+[configs.REF]
+stockfish_version = "17"
+analysis_depth_ply = 6
+stockfish_depth_per_ply = [30, 20, 20, 20, 20, 20]
+num_top_moves_per_ply = [8, 8, 8, 8, 8, 8]
+balanced_threshold = 150

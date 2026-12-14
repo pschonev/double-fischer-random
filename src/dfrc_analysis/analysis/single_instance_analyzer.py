@@ -13,7 +13,7 @@ from dfrc_analysis.analysis.results import (
     PositionAnalysis,
     PositionNode,
 )
-from dfrc_analysis.positions.positions import get_chess960_position
+from dfrc_analysis.positions.positions import build_dfrc_board
 from dfrc_analysis.utils import calculate_subtree_size
 
 AnalysisTree = PositionNode
@@ -180,15 +180,7 @@ def analyse_dfrc_position(
     chess_engine_logger = logging.getLogger("chess.engine")
     chess_engine_logger.setLevel(logging.DEBUG if verbose else logging.WARNING)
 
-    white, black = (
-        get_chess960_position(params.white_id),
-        get_chess960_position(params.black_id),
-    )
-
-    board = chess.Board(chess960=True)
-    board.set_fen(
-        f"{black.lower()}/pppppppp/8/8/8/8/PPPPPPPP/{white.upper()} w - - 0 1",
-    )
+    board = build_dfrc_board(params.white_id, params.black_id)
     logger.info(
         f"Analyzing position: {params.white_id=} {params.black_id=}\n{board.fen()}",
     )

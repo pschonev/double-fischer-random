@@ -1,6 +1,7 @@
 import logging
 from typing import Final
 
+import chess
 from tqdm import tqdm
 
 logger = logging.getLogger(__name__)
@@ -63,6 +64,17 @@ def get_chess960_position(scharnagl: int) -> str:
     position[remaining[1]] = "k"
 
     return "".join(position)
+
+
+def build_dfrc_board(white_id: int, black_id: int) -> chess.Board:
+    """Build the DFRC starting board for a pair of Chess960 position ids."""
+    white = get_chess960_position(white_id)
+    black = get_chess960_position(black_id)
+    board = chess.Board(chess960=True)
+    board.set_fen(
+        f"{black.lower()}/pppppppp/8/8/8/8/PPPPPPPP/{white.upper()} w - - 0 1",
+    )
+    return board
 
 
 def get_scharnagl_number(position: str) -> int:
