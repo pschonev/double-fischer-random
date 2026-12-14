@@ -1,14 +1,16 @@
 import argparse
 import logging
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 import msgspec
 
 from dfrc_analysis.analysis.analyzer import analyse_dfrc_position
-from dfrc_analysis.analysis.config import ConfigId
+from dfrc_analysis.analysis.config import load_configs
 from dfrc_analysis.analysis.results import AnalysisData, AnalysisParams
 from dfrc_analysis.positions.positions import dfrc_to_chess960_uids
+from dfrc_analysis.runs.layout import write_new
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +32,7 @@ def main() -> None:
     parser.add_argument(
         "--config",
         type=str,
-        choices=[c.name for c in ConfigId],
+        choices=sorted(load_configs()),
         default="XS",
         help="Analysis configuration to use",
     )
@@ -38,13 +40,19 @@ def main() -> None:
         "--hash",
         type=int,
         default=4096,
-        help="Hash size in MB for Stockfish",
+        help="Total hash budget in MB (batch mode splits it across engines)",
     )
     parser.add_argument(
         "--threads",
         type=int,
         default=None,
         help="Number of threads to use for Stockfish",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["batch", "single"],
+        default="batch",
+        help="batch: one single-thread engine per thread; single: one engine with all threads",
     )
     parser.add_argument(
         "--verbose",
@@ -54,6 +62,7 @@ def main() -> None:
     )
 
     args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO)
 
     available_cpus = os.process_cpu_count() or 1
     threads: int = args.threads or max(1, available_cpus - 2)
@@ -73,8 +82,11 @@ def main() -> None:
 
     for i in range(args.num_positions):
         current_dfrc_id = args.dfrc_id + i
-        logging.info(
-            f"Analyzing position {current_dfrc_id} ({i + 1}/{args.num_positions})",
+        logger.info(
+            "Analyzing position %d (%d/%d)",
+            current_dfrc_id,
+            i + 1,
+            args.num_positions,
         )
 
         white_id, black_id = dfrc_to_chess960_uids(current_dfrc_id)
@@ -86,26 +98,23 @@ def main() -> None:
             threads=threads,
         )
 
-        # Run analysis
-        analysis_tree = analyse_dfrc_position(
+        analysis_tree, meta = analyse_dfrc_position(
             params=params,
+            timestamp=datetime.now(UTC).isoformat(timespec="seconds"),
+            mode=args.mode,
             verbose=args.verbose,
         )
 
-        # Convert to JSON and save
         output_file = analysis_folder / f"{current_dfrc_id}.json"
-
         analysis_data = AnalysisData(
             params=params,
             analyzer="test_analyzer",
             analysis_tree=analysis_tree,
+            meta=meta,
         )
-        json_data = msgspec.json.encode(analysis_data)
+        write_new(output_file, msgspec.json.encode(analysis_data))
 
-        with open(output_file, "wb") as f:
-            f.write(json_data)
-
-        logging.info(f"Analysis saved to {output_file}")
+        logger.info("Analysis saved to %s", output_file)
 
 
 if __name__ == "__main__":

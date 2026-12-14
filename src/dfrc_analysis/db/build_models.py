@@ -3,6 +3,7 @@ from dfrc_analysis.analysis.results import (
     AnalysisData,
     AnalysisParams,
     PositionNode,
+    sibling_eval,
 )
 from dfrc_analysis.db.models import AnalysisResult, TreeNode
 from dfrc_analysis.positions.positions import (
@@ -40,6 +41,7 @@ def _convert_tree_to_nested_set(
     """
     nodes = []
     right = left + 1
+    sibling = sibling_eval(node)
 
     # Process all children
     for child in node.children:
@@ -61,8 +63,8 @@ def _convert_tree_to_nested_set(
         move=node.move
         if hasattr(node, "move")
         else "",  # Root node might not have a move
-        cpl=node.analysis.cpl,
-        mate=node.analysis.mate,
+        cpl=sibling.cpl,
+        mate=sibling.mate,
         pv=node.analysis.pv,
     )
 

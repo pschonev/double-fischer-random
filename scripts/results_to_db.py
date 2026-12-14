@@ -35,7 +35,7 @@ tree_db = ParquetDatabase[TreeNode](
 json_directory = Path(__file__).resolve().parent.parent / "analysis"
 
 # Process each JSON file in the directory
-for json_file in json_directory.glob("*.json"):
+for json_file in sorted(json_directory.glob("**/*.json")):
     # Load data from JSON file
     with json_file.open("rb") as f:
         sample_data: AnalysisData = msgspec.json.decode(f.read(), type=AnalysisData)

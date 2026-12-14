@@ -49,6 +49,9 @@ web-api = "python -m dfrc_analysis.web"
 web-ui = { cmd = "npm run dev", cwd = "frontend" }
 scorecard = "python -m dfrc_analysis.sharpness.scorecard"
 kd-study = "python -m dfrc_analysis.sharpness.study"
+run-create = "python -m dfrc_analysis.runs create"
+run-start = "python -m dfrc_analysis.runs start"
+run-status = "python -m dfrc_analysis.runs status"
 web-dev = { shell = "python -m dfrc_analysis.web & api=$!; trap 'kill $api' EXIT INT TERM; cd frontend && npm run dev" }
 
 [tool.pyright]

@@ -35,7 +35,8 @@ def synthetic_config(moves_per_ply: Sequence[int]) -> AnalysisConfig:
         analysis_depth_ply=plies,
         stockfish_depth_per_ply=[1] * plies,
         num_top_moves_per_ply=list(moves_per_ply),
-        balanced_threshold=50,
+        root_threshold=50,
+        prune_threshold=50,
     )
 
 

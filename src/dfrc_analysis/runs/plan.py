@@ -1,0 +1,38 @@
+from collections.abc import Iterable, Sequence
+from collections.abc import Set as AbstractSet
+from pathlib import Path
+
+from dfrc_analysis.positions.positions import N_FRC, chess960_to_dfrc_uid
+from dfrc_analysis.runs.layout import dfrc_id_of, read_params
+
+TOTAL_POSITIONS = N_FRC * N_FRC
+STANDARD_CHESS960_ID = 518
+STANDARD_ID = chess960_to_dfrc_uid(STANDARD_CHESS960_ID, STANDARD_CHESS960_ID)
+
+
+def stem_ids(paths: Iterable[Path]) -> set[int]:
+    """DFRC ids from numeric file stems."""
+    return {int(path.stem) for path in paths if path.stem.isdigit()}
+
+
+def done_ids(results_dir: Path) -> set[int]:
+    """Ids with a result file in one run directory."""
+    return stem_ids(results_dir.glob("*.json"))
+
+
+def analysed_ids(analysis_dir: Path) -> set[int]:
+    """Ids with a result in any run directory, plus flat legacy files (id from their params)."""
+    flat = {dfrc_id_of(read_params(path)) for path in analysis_dir.glob("*.json")}
+    return flat | stem_ids(analysis_dir.glob("*/*.json"))
+
+
+def plan_chunks(ids: Sequence[int], size: int) -> list[list[int]]:
+    """Consecutive chunks of at most `size` ids."""
+    if size < 1:
+        raise ValueError("chunk size must be at least 1")
+    return [list(ids[i : i + size]) for i in range(0, len(ids), size)]
+
+
+def pending_ids(ids: Sequence[int], done: AbstractSet[int]) -> list[int]:
+    """Ids without a result yet, in processing order."""
+    return [i for i in ids if i not in done]

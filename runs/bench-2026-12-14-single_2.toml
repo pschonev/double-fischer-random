@@ -1,0 +1,9 @@
+name = "bench-2026-12-14-single_2"
+config_id = "XS"
+seed = 0
+created = "2026-12-14T19:26:33+00:00"
+chunk_size = 4
+note = "engine benchmark repeat: batch vs single, see docs/sharpness.md 5.3"
+ids = [
+    197559, 315519, 472799, 513078, 591718, 637751,
+]

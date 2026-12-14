@@ -1,5 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
+from legacy_data import LEGACY_DIR
 
 from dfrc_analysis.web.app import create_app
 
@@ -8,7 +9,7 @@ FULL_TREE_NODES = 1 + 5 + 25 + 125
 
 @pytest.fixture(scope="module")
 def client() -> TestClient:
-    return TestClient(create_app())
+    return TestClient(create_app(LEGACY_DIR))
 
 
 def count_nodes(node: dict) -> int:
@@ -25,7 +26,7 @@ def test_positions_list(client: TestClient) -> None:
     assert response.status_code == 200
     positions = response.json()
     assert len(positions) == 73
-    keys = [int(p["key"]) for p in positions]
+    keys = [int(p["key"].rpartition(":")[2]) for p in positions]
     assert keys == sorted(keys)
     root_only = [p for p in positions if p["status"] == "root_only"]
     assert len(root_only) == 39
@@ -173,7 +174,9 @@ def test_compare_playability_and_balance_threshold(client: TestClient) -> None:
             assert playability == 0.0
     assert any(row["values"][0]["playability"] > 0.0 for row in rows)
     for threshold in (0, 501):
-        response = client.post("/api/compare", json={**body, "balance_threshold": threshold})
+        response = client.post(
+            "/api/compare", json={**body, "balance_threshold": threshold}
+        )
         assert response.status_code == 422
     wide = client.post("/api/compare", json={**body, "balance_threshold": 200})
     assert wide.status_code == 200
@@ -182,7 +185,13 @@ def test_compare_playability_and_balance_threshold(client: TestClient) -> None:
 def test_compare_scaling_fields_and_stats(client: TestClient) -> None:
     columns = [
         {"variant": "count_v1", "params": {}},
-        {"variant": "regret", "params": {}, "good": 0.0, "cap": 0.04, "shape": "logistic"},
+        {
+            "variant": "regret",
+            "params": {},
+            "good": 0.0,
+            "cap": 0.04,
+            "shape": "logistic",
+        },
     ]
     body = client.post(
         "/api/compare",
@@ -255,7 +264,10 @@ def test_playable_lines_variant_is_listed_and_analysable(client: TestClient) -> 
     assert response.json()["params"]["band_good"] == 20.0
     invalid = client.post(
         f"/api/positions/{key}/analysis",
-        json={"variant": "playable_lines", "params": {"band_good": 150, "band_bad": 100}},
+        json={
+            "variant": "playable_lines",
+            "params": {"band_good": 150, "band_bad": 100},
+        },
     )
     assert invalid.status_code == 422
 

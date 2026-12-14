@@ -212,6 +212,27 @@ What breaks:
 
 Other variants: `count_v1` rates forced as 1.0; `regret` rates -400 blunders sharpest.
 
+### 5.3 Engine benchmark and noise (2026-12-14)
+
+Stockfish 19, config XS, 6 positions (8000, 12000, 15001, 13001, 16008, 5000), 12 of 15 cores, light parallel desktop use (timings are indicative). Each mode was run twice.
+
+| Mode | Run 1 | Run 2 |
+|---|---|---|
+| batch (12 single-thread engines) | 232 s | 225 s |
+| single (1 engine, 12 threads) | 1162 s | 1809 s |
+
+| Comparison | Same top-5 moves | Move eval diff median / p90 / max | Root diff median / max |
+|---|---|---|---|
+| batch vs batch | 93 % | 4 / 13 / 76 cp | 0 / 0 |
+| single vs single | 92 % | 4 / 10 / 43 cp | 4 / 20 |
+| batch vs single | 88-91 % | 6-7 / 16-17 / 68-99 cp | 4-7 / 24 |
+
+- Batch is 5-8x faster and is the default mode. Its root eval is reproducible (one single-thread engine, depth 30); deeper nodes vary because the shared transposition order differs between runs.
+- Engine noise between runs is about 4 cp median and 10-13 cp at the 90th percentile, below the 20 cp assumed by R13.
+- `relative_lines` totals vary by at most 0.06 between runs (8000: 0.22-0.28; 5000: 0.02-0.07). The outliers 8000 and 12000 stay on top in every run.
+- Pruning varies with noise: in batch run 2, 5000 had 36 nodes instead of 66 and 16008 had 126 instead of 156, because a node near the prune threshold (50 cp in XS) fell on the other side. With `prune_threshold` 150 (S2, REF) this matters less.
+- Root evals differ from the old XS files by up to 29 cp (15001: +3 then, +32 now), probably an older Stockfish version, which old files do not record. Balance at threshold 50 reacts strongly to that (15001: about 0.99 then, 0.35 now), so balance needs either a wider threshold or several engine runs before it is used as a filter.
+
 ## 6. Evaluation
 
 Code: `criteria.py` (criteria R1 to R16, scorers), `synthetic.py` (tree builders, populations, noise, shifts), `scorecard.py`. Tests: `tests/test_sharpness_criteria.py`.
@@ -364,7 +385,7 @@ Decisions (project owner):
 
 Under review:
 
-- **Analyzer pruning**: the analyzer prunes on absolute `|eval| >= balanced_threshold`, which interacts with relative scoring (a line that is relatively fine but absolutely lost is cut off before scoring).
+- **Analyzer pruning**: the analyzer prunes on absolute `|eval| >= prune_threshold` (`root_threshold` for the root), which interacts with relative scoring (a line that is relatively fine but absolutely lost is cut off before scoring).
 
 Open questions:
 

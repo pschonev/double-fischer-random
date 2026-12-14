@@ -4,6 +4,7 @@ from pathlib import Path
 
 import msgspec
 import pytest
+from legacy_data import LEGACY_DIR as ANALYSIS_DIR
 
 from dfrc_analysis.analysis.config import AnalysisConfig, load_config
 from dfrc_analysis.analysis.eval import (
@@ -33,14 +34,13 @@ from dfrc_analysis.sharpness.variants import VariantResult
 from dfrc_analysis.utils import generalized_mean
 from dfrc_analysis.web.loader import load_tree, load_trees
 
-ANALYSIS_DIR = Path("analysis")
-
 CFG = AnalysisConfig(
     stockfish_version="17",
     analysis_depth_ply=3,
     stockfish_depth_per_ply=[1, 1, 1],
     num_top_moves_per_ply=[5, 5, 5],
-    balanced_threshold=50,
+    root_threshold=50,
+    prune_threshold=50,
 )
 
 Spec = tuple[int, list["Spec"]]
@@ -223,7 +223,9 @@ def test_forgiveness_clamps_totals_above_one() -> None:
 @pytest.mark.parametrize("cap", [10, 50, 120])
 def test_logistic_ramp_from_zero_equals_balance_score(cap: int) -> None:
     for x in [0, 3, 10, 25, 49, 50, 80, 300]:
-        assert ramp(x, 0.0, cap, "logistic") == pytest.approx(balance_score(x, None, cap))
+        assert ramp(x, 0.0, cap, "logistic") == pytest.approx(
+            balance_score(x, None, cap)
+        )
 
 
 def test_linear_ramp_from_zero_to_one_is_complement_of_clamped_total() -> None:
@@ -384,9 +386,9 @@ def test_playable_lines_second_option_matters_most() -> None:
     values = [node_sharpness_with_playable(n) for n in range(1, 6)]
     assert values[0] == pytest.approx(1.0)
     assert values[4] == pytest.approx(0.0)
-    drops = [a - b for a, b in zip(values, values[1:])]
+    drops = [a - b for a, b in zip(values, values[1:], strict=False)]
     assert all(drop > 0 for drop in drops)
-    assert all(a > b for a, b in zip(drops, drops[1:]))
+    assert all(a > b for a, b in zip(drops, drops[1:], strict=False))
 
 
 @pytest.mark.parametrize("taper", ["linear", "logistic"])
@@ -396,7 +398,7 @@ def test_playable_weight_tapers_smoothly(taper: str) -> None:
     weights = [metrics[c.id]["playable_weight"] for c in tree.root.children]
     assert weights[0] == pytest.approx(1.0)
     assert weights[-1] == pytest.approx(0.0)
-    assert all(a > b for a, b in zip(weights, weights[1:]))
+    assert all(a > b for a, b in zip(weights, weights[1:], strict=False))
     assert all(0.0 < w < 1.0 for w in weights[1:-1])
     assert metrics[tree.root.id]["playable_weight"] is None
 
@@ -420,8 +422,12 @@ def test_playable_lines_trivial_modes_differ() -> None:
     reply = (0, [trivial_node] + [(100, [])] * 4)
     tree = make_tree((0, [reply] + [(-100, [])] * 4))
     metrics = run(tree, LINES).node_metrics
-    assert sum(metrics[c.id]["choice_prob"] for c in tree.root.children) == pytest.approx(1)
-    assert metrics[tree.root.children[0].children[0].id]["triviality"] == pytest.approx(1.0)
+    assert sum(
+        metrics[c.id]["choice_prob"] for c in tree.root.children
+    ) == pytest.approx(1)
+    assert metrics[tree.root.children[0].children[0].id]["triviality"] == pytest.approx(
+        1.0
+    )
     excluded = run(tree, LINES, trivial_mode="exclude")
     zeroed = run(tree, LINES, trivial_mode="zero")
     assert excluded.white == pytest.approx(1.0)
@@ -436,7 +442,12 @@ def test_playable_lines_rejects_bad_params() -> None:
     with pytest.raises(ValueError, match="obvious_to"):
         run(tree, LINES, obvious_from=150.0, obvious_to=100.0)
     specs = find_variant(LINES).params
-    bad_inputs = [{"taper": "cubic"}, {"k": 1}, {"band_bad": 5.0}, {"trivial_mode": "off"}]
+    bad_inputs = [
+        {"taper": "cubic"},
+        {"k": 1},
+        {"band_bad": 5.0},
+        {"trivial_mode": "off"},
+    ]
     for raw in bad_inputs:
         with pytest.raises(ValueError):
             resolve_params(specs, raw)

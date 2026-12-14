@@ -130,7 +130,7 @@ def chess960_to_dfrc_uid(white: int, black: int, n: int = 960) -> int:
     2.  For each row w, the off-diagonal positions (b != w) map to a
         contiguous block of IDs within the range [N, N^2 - 1].
     3.  The mapping is a bijection (collision-free and invertible).
-    4.  The mirror of a UID can be easily computed by decoding, swapping,
+    4.  The swap of a UID can be easily computed by decoding, swapping,
         and re-encoding.
 
     For example, with N=5, the mapping looks like this:
@@ -156,7 +156,7 @@ def chess960_to_dfrc_uid(white: int, black: int, n: int = 960) -> int:
     if not (0 <= white < n and 0 <= black < n):
         raise ValueError(f"Indices w and b must be in the range [0, {n - 1}].")
 
-    # diagonal of symmetric positions
+    # diagonal of mirrored positions
     if white == black:
         return white
 
@@ -200,12 +200,12 @@ def dfrc_to_chess960_uids(uid: int, n: int = 960) -> tuple[int, int]:
 
 
 def is_mirrored(white: str, black: str) -> bool:
-    """Check if a position is symmetric"""
+    """Check if a position is mirrored (White's setup equals Black's)."""
     return white == black
 
 
 def is_flipped(white: str, black: str) -> bool:
-    """Check if a position is mirrored"""
+    """Check if a position is flipped (Black's setup is White's reversed)."""
     return white == black[::-1]
 
 

@@ -1,0 +1,10 @@
+name = "s2-pilot"
+config_id = "S2"
+seed = 1
+created = "2026-12-14T20:20:27+00:00"
+chunk_size = 4
+strategy = "diverse"
+mix = [25, 25, 50]
+ids = [
+    518, 809258, 907, 223114, 750630,
+]

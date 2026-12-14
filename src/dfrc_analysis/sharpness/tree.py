@@ -99,5 +99,6 @@ def _resized_config(cfg: AnalysisConfig, k: int, d: int) -> AnalysisConfig:
         analysis_depth_ply=d,
         stockfish_depth_per_ply=[depths[min(ply, len(depths) - 1)] for ply in range(d)],
         num_top_moves_per_ply=[k] * d,
-        balanced_threshold=cfg.balanced_threshold,
+        root_threshold=cfg.root_threshold,
+        prune_threshold=cfg.prune_threshold,
     )

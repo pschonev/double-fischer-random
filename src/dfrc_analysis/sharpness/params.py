@@ -27,7 +27,9 @@ def resolve_params(
     unknown = sorted(set(raw) - {spec.key for spec in specs})
     if unknown:
         raise ValueError(f"unknown parameters: {', '.join(unknown)}")
-    return {spec.key: _resolve_one(spec, raw.get(spec.key, spec.default)) for spec in specs}
+    return {
+        spec.key: _resolve_one(spec, raw.get(spec.key, spec.default)) for spec in specs
+    }
 
 
 def _resolve_one(spec: ParamSpec, value: ParamValue) -> ParamValue:

@@ -33,7 +33,7 @@ from dfrc_analysis.web.dto import (
     tree_dto,
     variant_info,
 )
-from dfrc_analysis.web.loader import load_trees
+from dfrc_analysis.web.loader import KEY_SEPARATOR, load_trees
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +46,9 @@ def create_app(analysis_dir: Path = ANALYSIS_DIR) -> FastAPI:
     trees = load_trees(analysis_dir)
     app = FastAPI(title="DFRC sharpness viewer")
     app.state.trees = dict(sorted(trees.items(), key=lambda item: _key_order(item[0])))
-    app.state.summaries = {key: summarize(tree) for key, tree in app.state.trees.items()}
+    app.state.summaries = {
+        key: summarize(tree) for key, tree in app.state.trees.items()
+    }
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_api_route("/api/positions", list_positions, methods=["GET"])
     app.add_api_route("/api/variants", list_variants, methods=["GET"])
@@ -55,8 +57,9 @@ def create_app(analysis_dir: Path = ANALYSIS_DIR) -> FastAPI:
     return app
 
 
-def _key_order(key: str) -> tuple[int, int, str]:
-    return (0, int(key), key) if key.isdigit() else (1, 0, key)
+def _key_order(key: str) -> tuple[str, int, int, str]:
+    run, _, stem = key.rpartition(KEY_SEPARATOR)
+    return (run, 0, int(stem), key) if stem.isdigit() else (run, 1, 0, key)
 
 
 def json_response(obj: object, status_code: int = 200) -> Response:
@@ -226,17 +229,27 @@ def _column_stats(
     balances: list[float | None],
 ) -> ColumnStats:
     totals = [v.total for v in values if v.total is not None]
-    data = [(b, v.playability, v.forgiveness) for b, v in zip(balances, values, strict=True) if v.total is not None]
+    data = [
+        (b, v.playability, v.forgiveness)
+        for b, v in zip(balances, values, strict=True)
+        if v.total is not None
+    ]
     corr_balance = corr_forgiveness = None
     if len(data) >= MIN_CORRELATION_ROWS:
         frame = pl.DataFrame(
             data,
-            schema={"balance": pl.Float64, "playability": pl.Float64, "forgiveness": pl.Float64},
+            schema={
+                "balance": pl.Float64,
+                "playability": pl.Float64,
+                "forgiveness": pl.Float64,
+            },
             orient="row",
         )
         corr_balance = _spearman(frame, "playability", "balance")
         corr_forgiveness = _spearman(frame, "playability", "forgiveness")
-    return ColumnStats(suggest_cap(totals, spec.good, spec.shape), corr_balance, corr_forgiveness)
+    return ColumnStats(
+        suggest_cap(totals, spec.good, spec.shape), corr_balance, corr_forgiveness
+    )
 
 
 def _correlations(

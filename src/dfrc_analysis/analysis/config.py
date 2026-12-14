@@ -14,7 +14,8 @@ class AnalysisConfig(msgspec.Struct):
         stockfish_depth_firstmove: The depth to which Stockfish should analyze the first move
         analysis_depth: The depth to which the analysis should be performed
         num_top_moves: The number of top moves to record
-        balanced_threshold: The threshold for a balanced position (where to cut off the analysis)
+        root_threshold: Skip expanding the tree when the root's |eval| is at least this
+        prune_threshold: Stop expanding an inner node when its own |eval| is at least this (or mate)
     """
 
     stockfish_version: str
@@ -23,7 +24,8 @@ class AnalysisConfig(msgspec.Struct):
     stockfish_depth_per_ply: list[int]  # how deep to analyze each halfmove
     num_top_moves_per_ply: list[int]  # how many top moves to record for each halfmove
 
-    balanced_threshold: int
+    root_threshold: int
+    prune_threshold: int
 
     def __post_init__(self) -> None:
         if len(self.stockfish_depth_per_ply) != self.analysis_depth_ply:
@@ -49,11 +51,14 @@ class AnalysisConfigs(msgspec.Struct):
     configs: dict[str, AnalysisConfig]
 
 
+def load_configs() -> dict[str, AnalysisConfig]:
+    """Load every config from the TOML file, keyed by ID"""
+    with open(CONFIG_FILE, "rb") as f:
+        return msgspec.toml.decode(f.read(), type=AnalysisConfigs).configs
+
+
 def load_config(config_id: str | ConfigId) -> AnalysisConfig:
     """Load a specific config by its ID"""
     if isinstance(config_id, ConfigId):
         config_id = config_id.name
-
-    with open(CONFIG_FILE, "rb") as f:
-        cfg = msgspec.toml.decode(f.read(), type=AnalysisConfigs)
-        return cfg.configs[config_id]
+    return load_configs()[config_id]

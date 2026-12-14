@@ -99,7 +99,8 @@ class TestFullTree:
             analysis_depth_ply=4,
             stockfish_depth_per_ply=[1, 1, 1, 1],
             num_top_moves_per_ply=[2, 2, 2, 2],
-            balanced_threshold=10,
+            root_threshold=10,
+            prune_threshold=10,
         )
 
     @pytest.fixture
@@ -116,14 +117,14 @@ class TestFullTree:
                     lft=i,
                     rgt=-1,
                     move="e2e4",
-                    cpl=config.balanced_threshold - 1,
+                    cpl=config.prune_threshold - 1,
                 )
                 for _ in range(num_nodes_at_depth)
             )
         return nodes
 
     def test_balanced_nodes_count(self, config, nodes):
-        assert len(filter_balanced_nodes(nodes, config.balanced_threshold)) == 30
+        assert len(filter_balanced_nodes(nodes, config.prune_threshold)) == 30
 
     def test_nodes_color_count(self, nodes):
         assert count_nodes_by_color(nodes) == (10, 20)
@@ -154,7 +155,8 @@ def test_sharpness_none_below_threshold():
         analysis_depth_ply=4,
         stockfish_depth_per_ply=[1, 1, 1, 1],
         num_top_moves_per_ply=[2, 2, 2, 2],
-        balanced_threshold=10,
+        root_threshold=10,
+        prune_threshold=10,
     )
 
     # No nodes within threshold (all moves are unbalanced)
@@ -175,7 +177,8 @@ def test_edge_case_no_nodes():
         analysis_depth_ply=4,
         stockfish_depth_per_ply=[1, 1, 1, 1],
         num_top_moves_per_ply=[2, 2, 2, 2],
-        balanced_threshold=10,
+        root_threshold=10,
+        prune_threshold=10,
     )
 
     # Empty list of nodes
@@ -205,7 +208,8 @@ def test_min_nodes_per_color_calculation(
         analysis_depth_ply=depth,
         stockfish_depth_per_ply=[1] * depth,
         num_top_moves_per_ply=moves,
-        balanced_threshold=10,
+        root_threshold=10,
+        prune_threshold=10,
     )
 
     white_min, black_min = calculate_min_nodes_per_color(config.analysis_depth_ply)

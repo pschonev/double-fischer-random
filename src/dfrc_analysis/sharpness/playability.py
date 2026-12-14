@@ -28,7 +28,9 @@ def ramp(x: float, good: float, cap: float, shape: Shape) -> float:
     return 1.0 - (steep - low) / (high - low)
 
 
-def balance_score(eval_cp: int | None, mate: int | None, threshold: int) -> float | None:
+def balance_score(
+    eval_cp: int | None, mate: int | None, threshold: int
+) -> float | None:
     """Logistic balance of a root eval, as in analysis/eval.py."""
     if mate is not None:
         return 1.0
@@ -37,7 +39,9 @@ def balance_score(eval_cp: int | None, mate: int | None, threshold: int) -> floa
     return ramp(abs(eval_cp), 0.0, float(threshold), "logistic")
 
 
-def forgiveness(total: float | None, good: float, cap: float, shape: Shape) -> float | None:
+def forgiveness(
+    total: float | None, good: float, cap: float, shape: Shape
+) -> float | None:
     """Rescale raw sharpness to [0, 1], where 1 is fully forgiving."""
     if total is None:
         return None
