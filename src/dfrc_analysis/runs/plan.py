@@ -2,6 +2,7 @@ from collections.abc import Iterable, Sequence
 from collections.abc import Set as AbstractSet
 from pathlib import Path
 
+from dfrc_analysis.analysis.packing import packed_ids
 from dfrc_analysis.positions.positions import N_FRC, chess960_to_dfrc_uid
 from dfrc_analysis.runs.layout import dfrc_id_of, read_params
 
@@ -15,15 +16,21 @@ def stem_ids(paths: Iterable[Path]) -> set[int]:
     return {int(path.stem) for path in paths if path.stem.isdigit()}
 
 
-def done_ids(results_dir: Path) -> set[int]:
-    """Ids with a result file in one run directory."""
-    return stem_ids(results_dir.glob("*.json"))
+def done_ids(results_dir: Path, packed_dir: Path | None = None) -> set[int]:
+    """Ids with a result file in one run directory or packed in `packed_dir` under the run's name."""
+    ids = stem_ids(results_dir.glob("*.json"))
+    if packed_dir is None:
+        return ids
+    return ids | packed_ids(packed_dir, results_dir.name)
 
 
-def analysed_ids(analysis_dir: Path) -> set[int]:
-    """Ids with a result in any run directory, plus flat legacy files (id from their params)."""
+def analysed_ids(analysis_dir: Path, packed_dir: Path | None = None) -> set[int]:
+    """Ids with a result in any run directory or packed part, plus flat legacy files (id from their params)."""
     flat = {dfrc_id_of(read_params(path)) for path in analysis_dir.glob("*.json")}
-    return flat | stem_ids(analysis_dir.glob("*/*.json"))
+    ids = flat | stem_ids(analysis_dir.glob("*/*.json"))
+    if packed_dir is None:
+        return ids
+    return ids | packed_ids(packed_dir)
 
 
 def plan_chunks(ids: Sequence[int], size: int) -> list[list[int]]:

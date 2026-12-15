@@ -9,6 +9,7 @@ from pathlib import Path
 
 from cyclopts import App
 
+from dfrc_analysis.runs.layout import RESULTS_DIR
 from dfrc_analysis.sharpness.criteria import Scorer, default_scorers, score
 from dfrc_analysis.sharpness.rank import spearman
 from dfrc_analysis.sharpness.synthetic import gap_tree
@@ -171,8 +172,9 @@ def study_table(results: Sequence[ConfigResult]) -> str:
     return "\n".join(lines)
 
 
-def _load_reference(analysis_dir: Path) -> list[Tree]:
-    return [tree for tree in load_trees(analysis_dir).values() if tree.root.children]
+def _load_reference(analysis_dir: Path, results_dir: Path) -> list[Tree]:
+    trees = load_trees(analysis_dir, results_dir)
+    return [tree for tree in trees.values() if tree.root.children]
 
 
 def _synthetic_reference(count: int, seed: int) -> list[Tree]:
@@ -210,12 +212,13 @@ def run(
     scorer: str = "playable_lines",
     cutoff: float = DEFAULT_CUTOFF,
     flag_at: float = DEFAULT_FLAG_AT,
+    results_dir: Path = RESULTS_DIR,
 ) -> None:
-    """Print the k/d study for analysed trees (--analysis-dir) or synthetic ones (--synthetic N)."""
+    """Print the k/d study for analysed trees (--analysis-dir plus packed --results-dir) or synthetic ones (--synthetic N)."""
     if (analysis_dir is None) == (synthetic is None):
         raise ValueError("pass exactly one of --analysis-dir and --synthetic")
     if analysis_dir is not None:
-        reference = _load_reference(analysis_dir)
+        reference = _load_reference(analysis_dir, results_dir)
     else:
         reference = _synthetic_reference(synthetic or 0, seed)
     logger.info("Reference trees: %d", len(reference))

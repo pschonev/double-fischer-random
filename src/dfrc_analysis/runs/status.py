@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from dfrc_analysis.analysis.packing import read_run
 from dfrc_analysis.positions.siblings import (
     SYMMETRY_TYPES,
     SymmetryType,
@@ -9,10 +10,10 @@ from dfrc_analysis.positions.siblings import (
 from dfrc_analysis.runs.manifest import RunManifest
 from dfrc_analysis.runs.plan import done_ids
 from dfrc_analysis.sharpness.criteria import default_scorers, score
-from dfrc_analysis.web.loader import load_tree
+from dfrc_analysis.web.loader import load_tree, tree_from_data
 
 TOP_COUNT = 5
-SHARPNESS_SCORER = "relative_lines"
+SHARPNESS_SCORER = "line_traps"
 
 
 @dataclass(frozen=True)
@@ -46,16 +47,24 @@ class RunStatus:
         return self.done - self.balanced
 
 
-def run_status(manifest: RunManifest, results_dir: Path) -> RunStatus:
-    """Count done positions and rank them by their sharpness total."""
+def run_status(
+    manifest: RunManifest,
+    results_dir: Path,
+    packed_dir: Path | None = None,
+) -> RunStatus:
+    """Count done (saved or packed) positions and rank them by their sharpness total."""
     scorer = next(s for s in default_scorers() if s.name == SHARPNESS_SCORER)
-    finished = done_ids(results_dir)
+    finished = done_ids(results_dir, packed_dir)
+    packed = {} if packed_dir is None else read_run(packed_dir, manifest.name)
     ranked: list[RankedPosition] = []
     balanced = 0
     for dfrc_id in manifest.ids:
         if dfrc_id not in finished:
             continue
-        tree = load_tree(results_dir / f"{dfrc_id}.json")
+        if dfrc_id in packed:
+            tree = tree_from_data(packed[dfrc_id], str(dfrc_id), manifest.name)
+        else:
+            tree = load_tree(results_dir / f"{dfrc_id}.json")
         if not tree.root.children:
             continue
         balanced += 1

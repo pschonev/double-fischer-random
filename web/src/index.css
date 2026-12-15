@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --color-accent-300: #e0c29c;
+  --color-accent-400: #cfa77d;
+  --color-accent-500: #b58863;
+}
+
+/*
+ * Theming: the slate scale is redefined as warm neutrals and the accent as chess-board brown, per theme,
+ * so components never branch on the theme (same scheme as magsim).
+ */
+/*
+ * Neutrals follow Lichess's own site palette (lila: ui/lib/css/theme/_theme.default.scss and _theme.light.scss,
+ * hue 37deg, 5-10 % saturation), so the embedded board blends in. The slate scale is remapped per theme.
+ */
+:root {
+  color-scheme: dark;
+
+  --color-slate-50: hsl(0 0% 89%);
+  --color-slate-100: hsl(0 0% 80%);
+  --color-slate-200: hsl(0 0% 73%);
+  --color-slate-300: hsl(0 0% 66%);
+  --color-slate-400: hsl(0 0% 58%);
+  --color-slate-500: hsl(0 0% 47%);
+  --color-slate-600: hsl(0 0% 34%);
+  --color-slate-700: hsl(0 0% 26%);
+  --color-slate-800: hsl(0 0% 21%);
+  --color-slate-900: hsl(37 7% 13%);
+  --color-slate-950: hsl(37 7% 7%);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-slate-50: hsl(0 0% 12%);
+  --color-slate-100: hsl(0 0% 18%);
+  --color-slate-200: hsl(0 0% 30%);
+  --color-slate-300: hsl(0 0% 37%);
+  --color-slate-400: hsl(0 0% 42%);
+  --color-slate-500: hsl(0 0% 47%);
+  --color-slate-600: hsl(0 0% 70%);
+  --color-slate-700: hsl(0 0% 80%);
+  --color-slate-800: hsl(0 0% 85%);
+  --color-slate-900: hsl(0 0% 100%);
+  --color-slate-950: hsl(37 10% 92%);
+
+  --color-accent-300: #7a4d22;
+  --color-accent-400: #8b5a2b;
+  --color-accent-500: #8b5a2b;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent-500);
+  outline-offset: 2px;
+}
+
+html,
+body {
+  background: var(--color-slate-950);
+  color: var(--color-slate-100);
+}
+
+html {
+  scrollbar-gutter: stable;
+}

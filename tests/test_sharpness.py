@@ -224,7 +224,7 @@ def test_forgiveness_clamps_totals_above_one() -> None:
 def test_logistic_ramp_from_zero_equals_balance_score(cap: int) -> None:
     for x in [0, 3, 10, 25, 49, 50, 80, 300]:
         assert ramp(x, 0.0, cap, "logistic") == pytest.approx(
-            balance_score(x, None, cap)
+            balance_score(x, None, cap),
         )
 
 
@@ -426,7 +426,7 @@ def test_playable_lines_trivial_modes_differ() -> None:
         metrics[c.id]["choice_prob"] for c in tree.root.children
     ) == pytest.approx(1)
     assert metrics[tree.root.children[0].children[0].id]["triviality"] == pytest.approx(
-        1.0
+        1.0,
     )
     excluded = run(tree, LINES, trivial_mode="exclude")
     zeroed = run(tree, LINES, trivial_mode="zero")
@@ -560,3 +560,43 @@ def test_relative_lines_on_real_trees_stays_in_unit_range() -> None:
         result = run(tree, RELATIVE)
         for value in (result.white, result.black, result.total):
             assert value is None or -1e-9 <= value <= 1.0 + 1e-9
+
+
+def line_traps(tree: Tree, **overrides: float) -> VariantResult:
+    variant = find_variant("line_traps")
+    return variant.compute(tree, resolve_params(variant.params, overrides))
+
+
+def test_line_traps_single_early_only_move_counts_fully() -> None:
+    only_move_first = loss_tree(
+        0, [(0.0, 70.0, 75.0, 80.0, 80.0), (0.0, 5.0, 10.0, 15.0, 20.0)] * 2
+    )
+    averaged = find_variant("relative_lines")
+    averaged_white = averaged.compute(
+        only_move_first, resolve_params(averaged.params, {})
+    ).white
+    traps = line_traps(only_move_first)
+    assert traps.white is not None
+    assert averaged_white is not None
+    assert traps.white > 0.9
+    assert traps.white > 2 * averaged_white
+    assert traps.black is not None
+    assert traps.black < 0.05
+
+
+def test_line_traps_open_tree_and_obvious_blunders_stay_low() -> None:
+    open_tree = loss_tree(0, [(0.0, 5.0, 10.0, 15.0, 20.0)] * 4)
+    obvious = loss_tree(0, [(0.0, 400.0, 400.0, 400.0, 400.0)] * 4)
+    for tree in (open_tree, obvious):
+        total = line_traps(tree).total
+        assert total is not None
+        assert total < 0.05
+
+
+def test_line_traps_is_stricter_than_the_relative_band() -> None:
+    sixty_cp_alternatives = loss_tree(0, [(0.0, 60.0, 60.0, 60.0, 60.0)] * 4)
+    strict = line_traps(sixty_cp_alternatives).total
+    lenient = line_traps(sixty_cp_alternatives, band_good=30.0, band_bad=100.0).total
+    assert strict is not None
+    assert lenient is not None
+    assert strict > lenient

@@ -1,0 +1,1074 @@
+[
+  {
+    "dfrc_id": 518,
+    "white_id": 518,
+    "black_id": 518,
+    "white": "rnbqkbnr",
+    "black": "rnbqkbnr",
+    "symmetry": "mirrored",
+    "group_id": 518,
+    "op_code": "---",
+    "members": [
+      518,
+      534,
+      498255,
+      513584
+    ],
+    "codes": [
+      [
+        "---",
+        518
+      ],
+      [
+        "--B",
+        498255
+      ],
+      [
+        "-W-",
+        513584
+      ],
+      [
+        "-WB",
+        534
+      ],
+      [
+        "S--",
+        518
+      ],
+      [
+        "S-B",
+        498255
+      ],
+      [
+        "SW-",
+        513584
+      ],
+      [
+        "SWB",
+        534
+      ]
+    ],
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 498255,
+    "white_id": 518,
+    "black_id": 534,
+    "white": "rnbqkbnr",
+    "black": "rnbkqbnr",
+    "symmetry": "flipped",
+    "group_id": 518,
+    "op_code": "--B",
+    "members": [
+      518,
+      534,
+      498255,
+      513584
+    ],
+    "codes": [
+      [
+        "---",
+        518
+      ],
+      [
+        "--B",
+        498255
+      ],
+      [
+        "-W-",
+        513584
+      ],
+      [
+        "-WB",
+        534
+      ],
+      [
+        "S--",
+        518
+      ],
+      [
+        "S-B",
+        498255
+      ],
+      [
+        "SW-",
+        513584
+      ],
+      [
+        "SWB",
+        534
+      ]
+    ],
+    "fen": "rnbkqbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 534,
+    "white_id": 534,
+    "black_id": 534,
+    "white": "rnbkqbnr",
+    "black": "rnbkqbnr",
+    "symmetry": "mirrored",
+    "group_id": 518,
+    "op_code": "-WB",
+    "members": [
+      518,
+      534,
+      498255,
+      513584
+    ],
+    "codes": [
+      [
+        "---",
+        518
+      ],
+      [
+        "--B",
+        498255
+      ],
+      [
+        "-W-",
+        513584
+      ],
+      [
+        "-WB",
+        534
+      ],
+      [
+        "S--",
+        518
+      ],
+      [
+        "S-B",
+        498255
+      ],
+      [
+        "SW-",
+        513584
+      ],
+      [
+        "SWB",
+        534
+      ]
+    ],
+    "fen": "rnbkqbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBKQBNR w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 513584,
+    "white_id": 534,
+    "black_id": 518,
+    "white": "rnbkqbnr",
+    "black": "rnbqkbnr",
+    "symmetry": "flipped",
+    "group_id": 518,
+    "op_code": "-W-",
+    "members": [
+      518,
+      534,
+      498255,
+      513584
+    ],
+    "codes": [
+      [
+        "---",
+        518
+      ],
+      [
+        "--B",
+        498255
+      ],
+      [
+        "-W-",
+        513584
+      ],
+      [
+        "-WB",
+        534
+      ],
+      [
+        "S--",
+        518
+      ],
+      [
+        "S-B",
+        498255
+      ],
+      [
+        "SW-",
+        513584
+      ],
+      [
+        "SWB",
+        534
+      ]
+    ],
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBKQBNR w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 497722,
+    "white_id": 518,
+    "black_id": 0,
+    "white": "rnbqkbnr",
+    "black": "bbqnnrkr",
+    "symmetry": "asymmetric",
+    "group_id": 1477,
+    "op_code": "S--",
+    "members": [
+      1477,
+      1493,
+      497722,
+      498680,
+      513066,
+      514024,
+      921159,
+      921175
+    ],
+    "codes": [
+      [
+        "---",
+        1477
+      ],
+      [
+        "--B",
+        1493
+      ],
+      [
+        "-W-",
+        921159
+      ],
+      [
+        "-WB",
+        921175
+      ],
+      [
+        "S--",
+        497722
+      ],
+      [
+        "S-B",
+        498680
+      ],
+      [
+        "SW-",
+        513066
+      ],
+      [
+        "SWB",
+        514024
+      ]
+    ],
+    "fen": "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 123988,
+    "white_id": 128,
+    "black_id": 277,
+    "white": "bbnrqnkr",
+    "black": "nrbbknrq",
+    "symmetry": "asymmetric",
+    "group_id": 123988,
+    "op_code": "---",
+    "members": [
+      123988,
+      124297,
+      266731,
+      267433,
+      563062,
+      563764,
+      798166,
+      798475
+    ],
+    "codes": [
+      [
+        "---",
+        123988
+      ],
+      [
+        "--B",
+        124297
+      ],
+      [
+        "-W-",
+        798166
+      ],
+      [
+        "-WB",
+        798475
+      ],
+      [
+        "S--",
+        266731
+      ],
+      [
+        "S-B",
+        267433
+      ],
+      [
+        "SW-",
+        563062
+      ],
+      [
+        "SWB",
+        563764
+      ]
+    ],
+    "fen": "nrbbknrq/pppppppp/8/8/8/8/PPPPPPPP/BBNRQNKR w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 0,
+    "white_id": 0,
+    "black_id": 0,
+    "white": "bbqnnrkr",
+    "black": "bbqnnrkr",
+    "symmetry": "mirrored",
+    "group_id": 0,
+    "op_code": "---",
+    "members": [
+      0,
+      959,
+      1918,
+      920641
+    ],
+    "codes": [
+      [
+        "---",
+        0
+      ],
+      [
+        "--B",
+        1918
+      ],
+      [
+        "-W-",
+        920641
+      ],
+      [
+        "-WB",
+        959
+      ],
+      [
+        "S--",
+        0
+      ],
+      [
+        "S-B",
+        1918
+      ],
+      [
+        "SW-",
+        920641
+      ],
+      [
+        "SWB",
+        959
+      ]
+    ],
+    "fen": "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 1,
+    "white_id": 1,
+    "black_id": 1,
+    "white": "bqnbnrkr",
+    "black": "bqnbnrkr",
+    "symmetry": "mirrored",
+    "group_id": 1,
+    "op_code": "---",
+    "members": [
+      1,
+      955,
+      2873,
+      916806
+    ],
+    "codes": [
+      [
+        "---",
+        1
+      ],
+      [
+        "--B",
+        2873
+      ],
+      [
+        "-W-",
+        916806
+      ],
+      [
+        "-WB",
+        955
+      ],
+      [
+        "S--",
+        1
+      ],
+      [
+        "S-B",
+        2873
+      ],
+      [
+        "SW-",
+        916806
+      ],
+      [
+        "SWB",
+        955
+      ]
+    ],
+    "fen": "bqnbnrkr/pppppppp/8/8/8/8/PPPPPPPP/BQNBNRKR w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 959,
+    "white_id": 959,
+    "black_id": 959,
+    "white": "rkrnnqbb",
+    "black": "rkrnnqbb",
+    "symmetry": "mirrored",
+    "group_id": 0,
+    "op_code": "-WB",
+    "members": [
+      0,
+      959,
+      1918,
+      920641
+    ],
+    "codes": [
+      [
+        "---",
+        0
+      ],
+      [
+        "--B",
+        1918
+      ],
+      [
+        "-W-",
+        920641
+      ],
+      [
+        "-WB",
+        959
+      ],
+      [
+        "S--",
+        0
+      ],
+      [
+        "S-B",
+        1918
+      ],
+      [
+        "SW-",
+        920641
+      ],
+      [
+        "SWB",
+        959
+      ]
+    ],
+    "fen": "rkrnnqbb/pppppppp/8/8/8/8/PPPPPPPP/RKRNNQBB w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 960,
+    "white_id": 0,
+    "black_id": 1,
+    "white": "bbqnnrkr",
+    "black": "bqnbnrkr",
+    "symmetry": "asymmetric",
+    "group_id": 960,
+    "op_code": "---",
+    "members": [
+      960,
+      1914,
+      1919,
+      2877,
+      916805,
+      917763,
+      920642,
+      921596
+    ],
+    "codes": [
+      [
+        "---",
+        960
+      ],
+      [
+        "--B",
+        1914
+      ],
+      [
+        "-W-",
+        920642
+      ],
+      [
+        "-WB",
+        921596
+      ],
+      [
+        "S--",
+        1919
+      ],
+      [
+        "S-B",
+        2877
+      ],
+      [
+        "SW-",
+        916805
+      ],
+      [
+        "SWB",
+        917763
+      ]
+    ],
+    "fen": "bqnbnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 1477,
+    "white_id": 0,
+    "black_id": 518,
+    "white": "bbqnnrkr",
+    "black": "rnbqkbnr",
+    "symmetry": "asymmetric",
+    "group_id": 1477,
+    "op_code": "---",
+    "members": [
+      1477,
+      1493,
+      497722,
+      498680,
+      513066,
+      514024,
+      921159,
+      921175
+    ],
+    "codes": [
+      [
+        "---",
+        1477
+      ],
+      [
+        "--B",
+        1493
+      ],
+      [
+        "-W-",
+        921159
+      ],
+      [
+        "-WB",
+        921175
+      ],
+      [
+        "S--",
+        497722
+      ],
+      [
+        "S-B",
+        498680
+      ],
+      [
+        "SW-",
+        513066
+      ],
+      [
+        "SWB",
+        514024
+      ]
+    ],
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 12345,
+    "white_id": 11,
+    "black_id": 837,
+    "white": "qnnrbkrb",
+    "black": "rkbbnrqn",
+    "symmetry": "asymmetric",
+    "group_id": 11630,
+    "op_code": "--B",
+    "members": [
+      11630,
+      12345,
+      117969,
+      118902,
+      803654,
+      804587,
+      907337,
+      908052
+    ],
+    "codes": [
+      [
+        "---",
+        11630
+      ],
+      [
+        "--B",
+        12345
+      ],
+      [
+        "-W-",
+        907337
+      ],
+      [
+        "-WB",
+        908052
+      ],
+      [
+        "S--",
+        117969
+      ],
+      [
+        "S-B",
+        118902
+      ],
+      [
+        "SW-",
+        803654
+      ],
+      [
+        "SWB",
+        804587
+      ]
+    ],
+    "fen": "rkbbnrqn/pppppppp/8/8/8/8/PPPPPPPP/QNNRBKRB w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 40279,
+    "white_id": 41,
+    "black_id": 0,
+    "white": "nnqbbrkr",
+    "black": "bbqnnrkr",
+    "symmetry": "asymmetric",
+    "group_id": 1000,
+    "op_code": "S--",
+    "members": [
+      1000,
+      1880,
+      40279,
+      41237,
+      884199,
+      885157,
+      920682,
+      921562
+    ],
+    "codes": [
+      [
+        "---",
+        1000
+      ],
+      [
+        "--B",
+        1880
+      ],
+      [
+        "-W-",
+        920682
+      ],
+      [
+        "-WB",
+        921562
+      ],
+      [
+        "S--",
+        40279
+      ],
+      [
+        "S-B",
+        41237
+      ],
+      [
+        "SW-",
+        884199
+      ],
+      [
+        "SWB",
+        885157
+      ]
+    ],
+    "fen": "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/NNQBBRKR w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 100000,
+    "white_id": 103,
+    "black_id": 264,
+    "white": "qnbrnkrb",
+    "black": "nbrkbnqr",
+    "symmetry": "asymmetric",
+    "group_id": 100000,
+    "op_code": "---",
+    "members": [
+      100000,
+      100341,
+      254239,
+      254985,
+      581258,
+      582004,
+      816374,
+      816715
+    ],
+    "codes": [
+      [
+        "---",
+        100000
+      ],
+      [
+        "--B",
+        100341
+      ],
+      [
+        "-W-",
+        816374
+      ],
+      [
+        "-WB",
+        816715
+      ],
+      [
+        "S--",
+        254239
+      ],
+      [
+        "S-B",
+        254985
+      ],
+      [
+        "SW-",
+        581258
+      ],
+      [
+        "SWB",
+        582004
+      ]
+    ],
+    "fen": "nbrkbnqr/pppppppp/8/8/8/8/PPPPPPPP/QNBRNKRB w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 250000,
+    "white_id": 259,
+    "black_id": 660,
+    "white": "bnrknqrb",
+    "black": "rbbnkrnq",
+    "symmetry": "asymmetric",
+    "group_id": 198772,
+    "op_code": "S-B",
+    "members": [
+      198772,
+      199108,
+      249547,
+      250000,
+      571771,
+      572224,
+      634159,
+      634495
+    ],
+    "codes": [
+      [
+        "---",
+        198772
+      ],
+      [
+        "--B",
+        199108
+      ],
+      [
+        "-W-",
+        634159
+      ],
+      [
+        "-WB",
+        634495
+      ],
+      [
+        "S--",
+        249547
+      ],
+      [
+        "S-B",
+        250000
+      ],
+      [
+        "SW-",
+        571771
+      ],
+      [
+        "SWB",
+        572224
+      ]
+    ],
+    "fen": "rbbnkrnq/pppppppp/8/8/8/8/PPPPPPPP/BNRKNQRB w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 330000,
+    "white_id": 343,
+    "black_id": 103,
+    "white": "nrbkqrnb",
+    "black": "qnbrnkrb",
+    "symmetry": "asymmetric",
+    "group_id": 100058,
+    "op_code": "SW-",
+    "members": [
+      100058,
+      100079,
+      309861,
+      310607,
+      330000,
+      330746,
+      816432,
+      816453
+    ],
+    "codes": [
+      [
+        "---",
+        100058
+      ],
+      [
+        "--B",
+        100079
+      ],
+      [
+        "-W-",
+        816432
+      ],
+      [
+        "-WB",
+        816453
+      ],
+      [
+        "S--",
+        309861
+      ],
+      [
+        "S-B",
+        310607
+      ],
+      [
+        "SW-",
+        330000
+      ],
+      [
+        "SWB",
+        330746
+      ]
+    ],
+    "fen": "qnbrnkrb/pppppppp/8/8/8/8/PPPPPPPP/NRBKQRNB w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 500000,
+    "white_id": 520,
+    "black_id": 360,
+    "white": "rbnqbknr",
+    "black": "nbrkbrqn",
+    "symmetry": "asymmetric",
+    "group_id": 305482,
+    "op_code": "S-B",
+    "members": [
+      305482,
+      305503,
+      346719,
+      346740,
+      499957,
+      500000,
+      520096,
+      520139
+    ],
+    "codes": [
+      [
+        "---",
+        305482
+      ],
+      [
+        "--B",
+        305503
+      ],
+      [
+        "-W-",
+        346719
+      ],
+      [
+        "-WB",
+        346740
+      ],
+      [
+        "S--",
+        499957
+      ],
+      [
+        "S-B",
+        500000
+      ],
+      [
+        "SW-",
+        520096
+      ],
+      [
+        "SWB",
+        520139
+      ]
+    ],
+    "fen": "nbrkbrqn/pppppppp/8/8/8/8/PPPPPPPP/RBNQBKNR w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 700000,
+    "white_id": 728,
+    "black_id": 889,
+    "white": "rbknbqnr",
+    "black": "rqkbbrnn",
+    "symmetry": "asymmetric",
+    "group_id": 71395,
+    "op_code": "SWB",
+    "members": [
+      71395,
+      71694,
+      412444,
+      413259,
+      699185,
+      700000,
+      853940,
+      854239
+    ],
+    "codes": [
+      [
+        "---",
+        71395
+      ],
+      [
+        "--B",
+        71694
+      ],
+      [
+        "-W-",
+        853940
+      ],
+      [
+        "-WB",
+        854239
+      ],
+      [
+        "S--",
+        412444
+      ],
+      [
+        "S-B",
+        413259
+      ],
+      [
+        "SW-",
+        699185
+      ],
+      [
+        "SWB",
+        700000
+      ]
+    ],
+    "fen": "rqkbbrnn/pppppppp/8/8/8/8/PPPPPPPP/RBKNBQNR w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 900000,
+    "white_id": 937,
+    "black_id": 457,
+    "white": "rkrbbnqn",
+    "black": "rnnbbkqr",
+    "symmetry": "asymmetric",
+    "group_id": 25391,
+    "op_code": "-W-",
+    "members": [
+      25391,
+      25631,
+      439248,
+      440159,
+      669408,
+      670319,
+      900000,
+      900240
+    ],
+    "codes": [
+      [
+        "---",
+        25391
+      ],
+      [
+        "--B",
+        25631
+      ],
+      [
+        "-W-",
+        900000
+      ],
+      [
+        "-WB",
+        900240
+      ],
+      [
+        "S--",
+        439248
+      ],
+      [
+        "S-B",
+        440159
+      ],
+      [
+        "SW-",
+        669408
+      ],
+      [
+        "SWB",
+        670319
+      ]
+    ],
+    "fen": "rnnbbkqr/pppppppp/8/8/8/8/PPPPPPPP/RKRBBNQN w KQkq - 0 1"
+  },
+  {
+    "dfrc_id": 921599,
+    "white_id": 959,
+    "black_id": 958,
+    "white": "rkrnnqbb",
+    "black": "rkrnnbbq",
+    "symmetry": "asymmetric",
+    "group_id": 963,
+    "op_code": "-WB",
+    "members": [
+      963,
+      1917,
+      4796,
+      5754,
+      919682,
+      920640,
+      920645,
+      921599
+    ],
+    "codes": [
+      [
+        "---",
+        963
+      ],
+      [
+        "--B",
+        1917
+      ],
+      [
+        "-W-",
+        920645
+      ],
+      [
+        "-WB",
+        921599
+      ],
+      [
+        "S--",
+        4796
+      ],
+      [
+        "S-B",
+        5754
+      ],
+      [
+        "SW-",
+        919682
+      ],
+      [
+        "SWB",
+        920640
+      ]
+    ],
+    "fen": "rkrnnbbq/pppppppp/8/8/8/8/PPPPPPPP/RKRNNQBB w KQkq - 0 1"
+  }
+]

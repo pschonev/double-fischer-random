@@ -19,6 +19,7 @@ from tqdm.contrib.logging import logging_redirect_tqdm
 from dfrc_analysis.analysis.analyzer import open_evaluator, subtree_nodes
 from dfrc_analysis.analysis.config import AnalysisConfig, load_config, load_configs
 from dfrc_analysis.analysis.engine import Evaluator
+from dfrc_analysis.analysis.packing import delete_packed_json, pack_run
 from dfrc_analysis.analysis.results import AnalysisMode, PositionAnalysis
 from dfrc_analysis.positions.siblings import count_symmetry_types, group_id
 from dfrc_analysis.runs.create import create_run
@@ -28,7 +29,7 @@ from dfrc_analysis.runs.execute import (
     SavedPosition,
     analyse_run,
 )
-from dfrc_analysis.runs.layout import ANALYSIS_DIR, RUNS_DIR
+from dfrc_analysis.runs.layout import ANALYSIS_DIR, RESULTS_DIR, RUNS_DIR
 from dfrc_analysis.runs.manifest import (
     DEFAULT_CHUNK_SIZE,
     RunManifest,
@@ -124,7 +125,7 @@ async def run_manifest(
     results_dir: Path,
 ) -> None:
     """Open the engines once and analyse the missing positions of the manifest."""
-    already = len(done_ids(results_dir) & set(manifest.ids))
+    already = len(done_ids(results_dir, RESULTS_DIR) & set(manifest.ids))
     evaluator = await open_evaluator(
         settings.mode,
         engine_path,
@@ -149,6 +150,7 @@ async def run_manifest(
                 results_dir,
                 utc_now,
                 progress_hooks(cfg, positions, nodes),
+                RESULTS_DIR,
             )
     finally:
         await close_quietly(evaluator)
@@ -193,6 +195,7 @@ def create(
         mix=parse_mix(mix),
         siblings=siblings,
         candidates=candidates,
+        packed_dir=RESULTS_DIR,
     )
     shown = ", ".join(map(str, manifest.ids[:SHOWN_IDS]))
     sys.stdout.write(
@@ -254,8 +257,55 @@ def start(
 def status(name: str) -> None:
     """Show progress of a run and its five sharpest finished positions."""
     manifest = load_manifest(manifest_path(RUNS_DIR, name))
-    sys.stdout.write(format_status(run_status(manifest, ANALYSIS_DIR / name)))
+    sys.stdout.write(
+        format_status(run_status(manifest, ANALYSIS_DIR / name, RESULTS_DIR)),
+    )
 
 
-for command in (create, start, status):
+def pack_one(run_dir: Path, results_dir: Path, *, delete_json: bool) -> None:
+    """Pack one run directory, log the summary, and optionally delete its packed JSON."""
+    packed = pack_run(run_dir, results_dir)
+    if packed.part is None:
+        logger.info("%s: nothing new to pack", run_dir.name)
+    else:
+        sizes = ", ".join(
+            f"{path.name.removeprefix(run_dir.name + '.')} {path.stat().st_size} B"
+            for path in packed.part.files()
+        )
+        logger.info(
+            "%s: packed %d positions into part %02d (%s)",
+            run_dir.name,
+            len(packed.dfrc_ids),
+            packed.part.number,
+            sizes,
+        )
+    if delete_json:
+        deleted = delete_packed_json(run_dir, results_dir)
+        logger.info("%s: deleted %d packed JSON files", run_dir.name, len(deleted))
+
+
+def pack(
+    name: str | None = None,
+    *,
+    delete_json: bool = False,
+    analysis_dir: Path = ANALYSIS_DIR,
+    results_dir: Path = RESULTS_DIR,
+    all_runs: Annotated[bool, Parameter(name="--all")] = False,
+) -> None:
+    """Pack the result JSONs of a run (or --all runs) into a new immutable Parquet part.
+
+    The part is verified by reading it back; --delete-json then removes the JSON
+    files whose packed copy is identical.
+    """
+    if (name is None) != all_runs:
+        raise ValueError("pass exactly one of a run name and --all")
+    if name is not None:
+        run_dirs = [analysis_dir / name]
+    else:
+        run_dirs = sorted(p for p in analysis_dir.iterdir() if p.is_dir())
+    for run_dir in run_dirs:
+        pack_one(run_dir, results_dir, delete_json=delete_json)
+
+
+for command in (create, start, status, pack):
     app.command(command)

@@ -160,9 +160,17 @@ cython_debug/
 #.idea/
 
 /data/*
+!/data/candidates/
+/data/candidates/*
+!/data/candidates/manifest.json
 /.vscode/*
 *.DS_Store
 
-/frontend/node_modules
-/frontend/dist
-/frontend/*.tsbuildinfo
+/web/node_modules
+/web/dist
+/web/*.tsbuildinfo
+/web/public/data
+
+# result JSON is the working format; packed parts in /results are committed
+/analysis/**/*.json
+/archive/**/analysis/**/*.json

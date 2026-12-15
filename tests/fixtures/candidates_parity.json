@@ -1,0 +1,211 @@
+{
+  "description": "Pinned expected scores shared by tests/test_candidates_scoring.py and web/scripts/check-candidates.ts. Expected values were computed by hand from the formulas in docs/candidates.md (weights use 30.4375 days per month; all events have 9 games); tolerance 0.01. Param keys are the Python Params field names.",
+  "window_end": "2026-12-12",
+  "tpr_cases": [
+    {
+      "name": "pooled 12m TPR: games-weighted opposition, floors ignored, team excluded, older event excluded",
+      "params": {"include_team": false},
+      "performances": [
+        {"fide_id": "900007", "tournament_id": "p1", "event_name": "P1", "end_date": "2026-10-01", "format": "open", "games": 9, "score": 6.5, "avg_opp_rating": 2650.0},
+        {"fide_id": "900007", "tournament_id": "p2", "event_name": "P2", "end_date": "2026-03-01", "format": "closed", "games": 9, "score": 5.0, "avg_opp_rating": 2710.0},
+        {"fide_id": "900007", "tournament_id": "p3", "event_name": "Team Event", "end_date": "2026-06-01", "format": "closed", "games": 9, "score": 8.0, "avg_opp_rating": 2760.0, "team": true},
+        {"fide_id": "900007", "tournament_id": "p4", "event_name": "P4", "end_date": "2025-11-01", "format": "closed", "games": 9, "score": 9.0, "avg_opp_rating": 2700.0},
+        {"fide_id": "900007", "tournament_id": "p5", "event_name": "P5", "end_date": "2026-05-01", "format": "open", "games": 9, "score": 6.0, "avg_opp_rating": 2400.0}
+      ],
+      "expected_tpr_12m": 2692.79
+    },
+    {
+      "name": "pooled 12m TPR with include_team",
+      "params": {"include_team": true},
+      "performances": [
+        {"fide_id": "900007", "tournament_id": "p1", "event_name": "P1", "end_date": "2026-10-01", "format": "open", "games": 9, "score": 6.5, "avg_opp_rating": 2650.0},
+        {"fide_id": "900007", "tournament_id": "p2", "event_name": "P2", "end_date": "2026-03-01", "format": "closed", "games": 9, "score": 5.0, "avg_opp_rating": 2710.0},
+        {"fide_id": "900007", "tournament_id": "p3", "event_name": "Team Event", "end_date": "2026-06-01", "format": "closed", "games": 9, "score": 8.0, "avg_opp_rating": 2760.0, "team": true},
+        {"fide_id": "900007", "tournament_id": "p4", "event_name": "P4", "end_date": "2025-11-01", "format": "closed", "games": 9, "score": 9.0, "avg_opp_rating": 2700.0},
+        {"fide_id": "900007", "tournament_id": "p5", "event_name": "P5", "end_date": "2026-05-01", "format": "open", "games": 9, "score": 6.0, "avg_opp_rating": 2400.0}
+      ],
+      "expected_tpr_12m": 2784.14
+    },
+    {
+      "name": "pooled 12m TPR counts team events by default",
+      "params": {},
+      "performances": [
+        {"fide_id": "900007", "tournament_id": "p1", "event_name": "P1", "end_date": "2026-10-01", "format": "open", "games": 9, "score": 6.5, "avg_opp_rating": 2650.0},
+        {"fide_id": "900007", "tournament_id": "p3", "event_name": "Team Event", "end_date": "2026-06-01", "format": "closed", "games": 9, "score": 8.0, "avg_opp_rating": 2760.0, "team": true}
+      ],
+      "expected_tpr_12m": 2951.92
+    },
+    {
+      "name": "pooled 12m TPR is null under 9 games",
+      "params": {},
+      "performances": [
+        {"fide_id": "900007", "tournament_id": "few", "event_name": "Few", "end_date": "2026-10-01", "format": "open", "games": 8, "score": 6.0, "avg_opp_rating": 2650.0}
+      ],
+      "expected_tpr_12m": null
+    },
+    {
+      "name": "pooled 12m TPR clamps a perfect score to p = 0.99",
+      "params": {},
+      "performances": [
+        {"fide_id": "900007", "tournament_id": "perfect", "event_name": "Perfect", "end_date": "2026-10-01", "format": "open", "games": 9, "score": 9.0, "avg_opp_rating": 2650.0}
+      ],
+      "expected_tpr_12m": 3448.25
+    }
+  ],
+  "cases": [
+    {
+      "name": "min_open 2: unmet open quota leaves a baseline slot",
+      "params": {"min_open": 2},
+      "performances": [
+        {"fide_id": "900001", "tournament_id": "o1", "event_name": "Open 1", "end_date": "2026-04-01", "format": "open", "games": 9, "score": 4.0, "avg_opp_rating": 2650.0},
+        {"fide_id": "900001", "tournament_id": "c1", "event_name": "Closed 1", "end_date": "2026-01-10", "format": "closed", "games": 9, "score": 6.0, "avg_opp_rating": 2750.0},
+        {"fide_id": "900001", "tournament_id": "c2", "event_name": "Closed 2", "end_date": "2026-02-10", "format": "closed", "games": 9, "score": 5.5, "avg_opp_rating": 2720.0},
+        {"fide_id": "900001", "tournament_id": "c3", "event_name": "Closed 3", "end_date": "2026-03-10", "format": "closed", "games": 9, "score": 5.0, "avg_opp_rating": 2720.0},
+        {"fide_id": "900001", "tournament_id": "c4", "event_name": "Closed 4", "end_date": "2026-05-10", "format": "closed", "games": 9, "score": 4.5, "avg_opp_rating": 2720.0},
+        {"fide_id": "900001", "tournament_id": "c5", "event_name": "Closed 5", "end_date": "2026-06-10", "format": "closed", "games": 9, "score": 4.0, "avg_opp_rating": 2720.0}
+      ],
+      "expected": {
+        "score": 2684.219,
+        "baseline_slots": 1,
+        "avg_opposition": 2710.0,
+        "counted": ["o1", "c1", "c2", "c3"],
+        "dropped": {"c4": "below_top_k", "c5": "below_top_k"}
+      }
+    },
+    {
+      "name": "default: tail event counts with partial weight (age 456 days, weight 0.5031)",
+      "params": {},
+      "performances": [
+        {"fide_id": "900002", "tournament_id": "t1", "event_name": "T1", "end_date": "2026-10-01", "format": "open", "games": 9, "score": 6.5, "avg_opp_rating": 2650.0},
+        {"fide_id": "900002", "tournament_id": "t2", "event_name": "T2", "end_date": "2026-08-01", "format": "open", "games": 9, "score": 6.0, "avg_opp_rating": 2640.0},
+        {"fide_id": "900002", "tournament_id": "t3", "event_name": "T3", "end_date": "2026-06-01", "format": "closed", "games": 9, "score": 5.5, "avg_opp_rating": 2720.0},
+        {"fide_id": "900002", "tournament_id": "t4", "event_name": "T4", "end_date": "2026-03-01", "format": "closed", "games": 9, "score": 5.0, "avg_opp_rating": 2710.0},
+        {"fide_id": "900002", "tournament_id": "t5", "event_name": "T5", "end_date": "2026-11-20", "format": "open", "games": 9, "score": 3.0, "avg_opp_rating": 2610.0},
+        {"fide_id": "900002", "tournament_id": "tl", "event_name": "Tail", "end_date": "2025-09-12", "format": "closed", "games": 9, "score": 7.5, "avg_opp_rating": 2750.0}
+      ],
+      "expected": {
+        "score": 2751.135,
+        "baseline_slots": 0,
+        "avg_opposition": 2694.0,
+        "counted": ["t1", "t2", "t3", "t4", "tl"],
+        "dropped": {"t5": "below_top_k"}
+      }
+    },
+    {
+      "name": "strict cutoff (tail 0): the same tail event is outside the window",
+      "params": {"tail_months": 0},
+      "performances": [
+        {"fide_id": "900002", "tournament_id": "t1", "event_name": "T1", "end_date": "2026-10-01", "format": "open", "games": 9, "score": 6.5, "avg_opp_rating": 2650.0},
+        {"fide_id": "900002", "tournament_id": "t2", "event_name": "T2", "end_date": "2026-08-01", "format": "open", "games": 9, "score": 6.0, "avg_opp_rating": 2640.0},
+        {"fide_id": "900002", "tournament_id": "t3", "event_name": "T3", "end_date": "2026-06-01", "format": "closed", "games": 9, "score": 5.5, "avg_opp_rating": 2720.0},
+        {"fide_id": "900002", "tournament_id": "t4", "event_name": "T4", "end_date": "2026-03-01", "format": "closed", "games": 9, "score": 5.0, "avg_opp_rating": 2710.0},
+        {"fide_id": "900002", "tournament_id": "t5", "event_name": "T5", "end_date": "2026-11-20", "format": "open", "games": 9, "score": 3.0, "avg_opp_rating": 2610.0},
+        {"fide_id": "900002", "tournament_id": "tl", "event_name": "Tail", "end_date": "2025-09-12", "format": "closed", "games": 9, "score": 7.5, "avg_opp_rating": 2750.0}
+      ],
+      "expected": {
+        "score": 2699.59,
+        "baseline_slots": 0,
+        "avg_opposition": 2666.0,
+        "counted": ["t1", "t2", "t3", "t4", "t5"],
+        "dropped": {"tl": "outside_window"}
+      }
+    },
+    {
+      "name": "include_team off: team event is excluded",
+      "params": {"include_team": false},
+      "performances": [
+        {"fide_id": "900003", "tournament_id": "t1", "event_name": "T1", "end_date": "2026-10-01", "format": "open", "games": 9, "score": 6.5, "avg_opp_rating": 2650.0},
+        {"fide_id": "900003", "tournament_id": "t2", "event_name": "T2", "end_date": "2026-08-01", "format": "open", "games": 9, "score": 6.0, "avg_opp_rating": 2640.0},
+        {"fide_id": "900003", "tournament_id": "t3", "event_name": "T3", "end_date": "2026-06-01", "format": "closed", "games": 9, "score": 5.5, "avg_opp_rating": 2720.0},
+        {"fide_id": "900003", "tournament_id": "t4", "event_name": "T4", "end_date": "2026-03-01", "format": "closed", "games": 9, "score": 5.0, "avg_opp_rating": 2710.0},
+        {"fide_id": "900003", "tournament_id": "t5", "event_name": "T5", "end_date": "2026-11-20", "format": "open", "games": 9, "score": 3.0, "avg_opp_rating": 2610.0},
+        {"fide_id": "900003", "tournament_id": "tm", "event_name": "Team Event", "end_date": "2026-09-01", "format": "closed", "games": 9, "score": 8.0, "avg_opp_rating": 2760.0, "team": true}
+      ],
+      "expected": {
+        "score": 2699.59,
+        "baseline_slots": 0,
+        "avg_opposition": 2666.0,
+        "counted": ["t1", "t2", "t3", "t4", "t5"],
+        "dropped": {"tm": "team_event"}
+      }
+    },
+    {
+      "name": "default: the same team event counts and pushes out the weakest event",
+      "params": {},
+      "performances": [
+        {"fide_id": "900003", "tournament_id": "t1", "event_name": "T1", "end_date": "2026-10-01", "format": "open", "games": 9, "score": 6.5, "avg_opp_rating": 2650.0},
+        {"fide_id": "900003", "tournament_id": "t2", "event_name": "T2", "end_date": "2026-08-01", "format": "open", "games": 9, "score": 6.0, "avg_opp_rating": 2640.0},
+        {"fide_id": "900003", "tournament_id": "t3", "event_name": "T3", "end_date": "2026-06-01", "format": "closed", "games": 9, "score": 5.5, "avg_opp_rating": 2720.0},
+        {"fide_id": "900003", "tournament_id": "t4", "event_name": "T4", "end_date": "2026-03-01", "format": "closed", "games": 9, "score": 5.0, "avg_opp_rating": 2710.0},
+        {"fide_id": "900003", "tournament_id": "t5", "event_name": "T5", "end_date": "2026-11-20", "format": "open", "games": 9, "score": 3.0, "avg_opp_rating": 2610.0},
+        {"fide_id": "900003", "tournament_id": "tm", "event_name": "Team Event", "end_date": "2026-09-01", "format": "closed", "games": 9, "score": 8.0, "avg_opp_rating": 2760.0, "team": true}
+      ],
+      "expected": {
+        "score": 2795.836,
+        "baseline_slots": 0,
+        "avg_opposition": 2696.0,
+        "counted": ["t1", "t2", "t3", "t4", "tm"],
+        "dropped": {"t5": "below_top_k"}
+      }
+    },
+    {
+      "name": "original spec: window 24, tail 0, k 6, at most 2 events older than 365 days",
+      "params": {"window_months": 24, "tail_months": 0, "k": 6, "max_old": 2, "min_open": 2, "open_floor": 2600, "closed_floor": 2680, "include_team": false},
+      "performances": [
+        {"fide_id": "900004", "tournament_id": "r1", "event_name": "R1", "end_date": "2026-10-01", "format": "open", "games": 9, "score": 6.5, "avg_opp_rating": 2650.0},
+        {"fide_id": "900004", "tournament_id": "r2", "event_name": "R2", "end_date": "2026-06-01", "format": "closed", "games": 9, "score": 5.5, "avg_opp_rating": 2720.0},
+        {"fide_id": "900004", "tournament_id": "r3", "event_name": "R3", "end_date": "2026-03-01", "format": "closed", "games": 9, "score": 5.0, "avg_opp_rating": 2710.0},
+        {"fide_id": "900004", "tournament_id": "r4", "event_name": "R4", "end_date": "2026-08-01", "format": "open", "games": 9, "score": 6.0, "avg_opp_rating": 2640.0},
+        {"fide_id": "900004", "tournament_id": "o1", "event_name": "Old 1", "end_date": "2025-03-10", "format": "closed", "games": 9, "score": 7.5, "avg_opp_rating": 2780.0},
+        {"fide_id": "900004", "tournament_id": "o2", "event_name": "Old 2", "end_date": "2025-06-20", "format": "closed", "games": 9, "score": 7.0, "avg_opp_rating": 2710.0},
+        {"fide_id": "900004", "tournament_id": "o3", "event_name": "Old 3", "end_date": "2025-09-01", "format": "open", "games": 9, "score": 6.0, "avg_opp_rating": 2700.0},
+        {"fide_id": "900004", "tournament_id": "o4", "event_name": "Old 4", "end_date": "2024-10-15", "format": "open", "games": 9, "score": 7.0, "avg_opp_rating": 2700.0}
+      ],
+      "expected": {
+        "score": 2801.206,
+        "baseline_slots": 0,
+        "avg_opposition": 2701.67,
+        "counted": ["r1", "r2", "r3", "r4", "o1", "o2"],
+        "dropped": {"o3": "old_cap", "o4": "outside_window"}
+      }
+    },
+    {
+      "name": "no guardrails: d=0 clamps 100% and 0% scores, team events included, flat 2600 floors",
+      "params": {"tail_months": 0, "d": 0, "min_open": 0, "open_floor": 2600, "closed_floor": 2600, "include_team": true},
+      "performances": [
+        {"fide_id": "900005", "tournament_id": "a", "event_name": "Perfect", "end_date": "2026-05-01", "format": "open", "games": 9, "score": 9.0, "avg_opp_rating": 2650.0},
+        {"fide_id": "900005", "tournament_id": "tm", "event_name": "Team Event", "end_date": "2026-06-01", "format": "closed", "games": 9, "score": 8.0, "avg_opp_rating": 2700.0, "team": true},
+        {"fide_id": "900005", "tournament_id": "b", "event_name": "B", "end_date": "2026-03-01", "format": "closed", "games": 9, "score": 7.0, "avg_opp_rating": 2700.0},
+        {"fide_id": "900005", "tournament_id": "c", "event_name": "C", "end_date": "2026-04-01", "format": "closed", "games": 9, "score": 6.0, "avg_opp_rating": 2690.0},
+        {"fide_id": "900005", "tournament_id": "d", "event_name": "D", "end_date": "2026-07-01", "format": "open", "games": 9, "score": 5.0, "avg_opp_rating": 2650.0},
+        {"fide_id": "900005", "tournament_id": "e", "event_name": "E", "end_date": "2026-08-01", "format": "closed", "games": 9, "score": 4.5, "avg_opp_rating": 2650.0},
+        {"fide_id": "900005", "tournament_id": "f", "event_name": "Zero", "end_date": "2026-09-01", "format": "open", "games": 9, "score": 0.0, "avg_opp_rating": 2640.0},
+        {"fide_id": "900005", "tournament_id": "g", "event_name": "G", "end_date": "2026-10-01", "format": "closed", "games": 9, "score": 6.5, "avg_opp_rating": 2610.0},
+        {"fide_id": "900005", "tournament_id": "out", "event_name": "Outside", "end_date": "2025-06-01", "format": "closed", "games": 9, "score": 9.0, "avg_opp_rating": 2700.0}
+      ],
+      "expected": {
+        "score": 3002.704,
+        "baseline_slots": 0,
+        "avg_opposition": 2670.0,
+        "counted": ["a", "tm", "b", "c", "g"],
+        "dropped": {"d": "below_top_k", "e": "below_top_k", "f": "below_top_k", "out": "outside_window"}
+      }
+    },
+    {
+      "name": "strict elite: d=3, alpha=0.15, closed floor 2700, baseline fill",
+      "params": {"d": 3, "alpha": 0.15, "closed_floor": 2700},
+      "performances": [
+        {"fide_id": "900006", "tournament_id": "x", "event_name": "X", "end_date": "2026-04-01", "format": "closed", "games": 9, "score": 6.0, "avg_opp_rating": 2750.0, "tar": 2760.0},
+        {"fide_id": "900006", "tournament_id": "y", "event_name": "Y", "end_date": "2026-06-01", "format": "open", "games": 9, "score": 7.0, "avg_opp_rating": 2650.0, "tar": 2700.0},
+        {"fide_id": "900006", "tournament_id": "z", "event_name": "Z", "end_date": "2026-08-01", "format": "closed", "games": 9, "score": 5.0, "avg_opp_rating": 2690.0, "tar": 2680.0}
+      ],
+      "expected": {
+        "score": 2623.376,
+        "baseline_slots": 3,
+        "avg_opposition": 2700.0,
+        "counted": ["x", "y"],
+        "dropped": {"z": "closed_floor"}
+      }
+    }
+  ]
+}

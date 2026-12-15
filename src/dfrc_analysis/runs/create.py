@@ -37,12 +37,13 @@ def create_run(
     mix: Mix = DEFAULT_MIX,
     siblings: bool = False,
     candidates: int = DEFAULT_CANDIDATES,
+    packed_dir: Path | None = None,
 ) -> RunManifest:
-    """Draw a new sample (never analysed, never in another manifest) and write its manifest."""
+    """Draw a new sample (never analysed or packed, never in another manifest) and write its manifest."""
     path = manifest_path(runs_dir, name)
     if path.exists():
         raise FileExistsError(path)
-    excluded = analysed_ids(analysis_dir) | manifested_ids(runs_dir)
+    excluded = analysed_ids(analysis_dir, packed_dir) | manifested_ids(runs_dir)
     lead = sibling_group_of(STANDARD_ID).members if siblings else (STANDARD_ID,)
     if include_standard and not excluded.isdisjoint(lead):
         logger.info(

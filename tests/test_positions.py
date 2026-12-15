@@ -1,12 +1,17 @@
+import chess
 import pytest
 
 from dfrc_analysis.positions.positions import (
+    N_FRC,
+    build_dfrc_board,
     chess960_to_dfrc_uid,
     dfrc_to_chess960_uids,
     get_chess960_position,
     get_scharnagl_number,
     is_valid_chess960_position,
 )
+
+ROOKS_PER_SIDE = 2
 
 
 def test_generate_all_positions():
@@ -61,3 +66,24 @@ def test_dfrc_uid_conversion():
     assert len(seen_uids) == n * n, (
         f"Expected {n * n} unique UIDs, found {len(seen_uids)}"
     )
+
+
+def test_every_dfrc_board_has_all_four_castling_rights() -> None:
+    for white in range(N_FRC):
+        black = (white * 7 + 3) % N_FRC
+        board = build_dfrc_board(white, black)
+        assert board.is_valid(), board.fen()
+        white_rooks = chess.SquareSet(board.castling_rights & chess.BB_RANK_1)
+        black_rooks = chess.SquareSet(board.castling_rights & chess.BB_RANK_8)
+        assert len(white_rooks) == len(black_rooks) == ROOKS_PER_SIDE, board.fen()
+
+
+@pytest.mark.parametrize("dfrc_id", [518, 497722, 123988])
+def test_castling_is_legal_once_the_path_is_clear(dfrc_id: int) -> None:
+    board = build_dfrc_board(*dfrc_to_chess960_uids(dfrc_id))
+    for square in chess.SquareSet(chess.BB_RANK_1):
+        piece = board.piece_at(square)
+        if piece and piece.piece_type not in (chess.KING, chess.ROOK):
+            board.remove_piece_at(square)
+    castles = {board.san(m) for m in board.legal_moves if board.is_castling(m)}
+    assert castles == {"O-O", "O-O-O"}

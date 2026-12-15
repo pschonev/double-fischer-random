@@ -3,7 +3,6 @@ from pathlib import Path
 
 import msgspec
 import pytest
-from fastapi.testclient import TestClient
 from rule_evaluator import RuleEvaluator
 
 from dfrc_analysis.analysis.config import AnalysisConfig
@@ -44,7 +43,6 @@ from dfrc_analysis.runs.plan import (
 )
 from dfrc_analysis.runs.sampling import parse_mix, sample_ids, type_quotas
 from dfrc_analysis.runs.status import format_status, run_status
-from dfrc_analysis.web.app import create_app
 from dfrc_analysis.web.loader import load_trees
 
 NEVER = 10_000
@@ -368,29 +366,3 @@ def test_loader_keys_nested_runs_and_flat_files(tmp_path: Path) -> None:
     assert set(trees) == {"7", "pilot:518", "legacy-xs:40279"}
     assert all(key == tree.key for key, tree in trees.items())
     assert trees["pilot:518"].white_id == 518
-
-
-def test_web_api_serves_nested_run_keys(tmp_path: Path) -> None:
-    board = build_dfrc_board(518, 518)
-    first = next(iter(board.legal_moves))
-    after = board.copy()
-    after.push(first)
-    reply = next(iter(after.legal_moves))
-    leaf = PositionNode(reply.uci(), [], PositionAnalysis(cpl=0, mate=None, pv=None))
-    child = PositionNode(
-        first.uci(),
-        [leaf],
-        PositionAnalysis(cpl=0, mate=None, pv=None),
-    )
-    tree = PositionNode("root", [child], PositionAnalysis(cpl=0, mate=None, pv=None))
-    write_result(tmp_path / "pilot" / "518.json", 518, 518, tree)
-
-    client = TestClient(create_app(tmp_path))
-    positions = client.get("/api/positions").json()
-    assert [p["key"] for p in positions] == ["pilot:518"]
-    response = client.post(
-        "/api/positions/pilot:518/analysis",
-        json={"variant": "count_v1", "params": {}},
-    )
-    assert response.status_code == 200
-    assert response.json()["position"]["key"] == "pilot:518"

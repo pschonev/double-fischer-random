@@ -7,6 +7,7 @@ import chess
 import msgspec
 
 from dfrc_analysis.analysis.config import load_config
+from dfrc_analysis.analysis.packing import read_parts
 from dfrc_analysis.analysis.results import AnalysisData, PositionNode, sibling_eval
 from dfrc_analysis.positions.positions import build_dfrc_board, get_chess960_position
 from dfrc_analysis.sharpness.tree import Node, Tree
@@ -26,10 +27,33 @@ def tree_paths(analysis_dir: Path) -> dict[str, Path]:
     return flat | nested
 
 
-def load_trees(analysis_dir: Path) -> dict[str, Tree]:
-    """Load every analysis JSON in `analysis_dir` and its run subdirectories."""
+def iter_analyses(
+    analysis_dir: Path,
+    results_dir: Path | None = None,
+) -> Iterator[tuple[str, AnalysisData, str]]:
+    """Yield (key, data, file name) of every result JSON and packed part; a packed copy wins over its JSON."""
+    packed = () if results_dir is None else read_parts(results_dir)
+    packed_by_key = {f"{r.run}{KEY_SEPARATOR}{r.dfrc_id}": r for r in packed}
+    paths = tree_paths(analysis_dir)
+    duplicates = packed_by_key.keys() & paths.keys()
+    if duplicates:
+        logger.warning(
+            "%d results exist both as JSON and packed; using the packed copy",
+            len(duplicates),
+        )
+    for key, path in paths.items():
+        if key not in duplicates:
+            data = msgspec.json.decode(path.read_bytes(), type=AnalysisData)
+            yield key, data, path.name
+    for key, result in packed_by_key.items():
+        yield key, result.data, result.file_name
+
+
+def load_trees(analysis_dir: Path, results_dir: Path | None = None) -> dict[str, Tree]:
+    """Load every analysis JSON in `analysis_dir` and its run subdirectories, plus the packed parts in `results_dir`."""
     trees = {
-        key: load_tree(path, key) for key, path in tree_paths(analysis_dir).items()
+        key: tree_from_data(data, key, file_name)
+        for key, data, file_name in iter_analyses(analysis_dir, results_dir)
     }
     legacy = sum(not tree.moves_known for tree in trees.values())
     logger.info("Loaded %d analysis files (%d legacy)", len(trees), legacy)
@@ -39,6 +63,11 @@ def load_trees(analysis_dir: Path) -> dict[str, Tree]:
 def load_tree(path: Path, key: str | None = None) -> Tree:
     """Load one analysis file (key defaults to the stem); raise ValueError on an illegal move in a new-format file."""
     data = msgspec.json.decode(path.read_bytes(), type=AnalysisData)
+    return tree_from_data(data, path.stem if key is None else key, path.name)
+
+
+def tree_from_data(data: AnalysisData, key: str, file_name: str) -> Tree:
+    """Build the tree of an already decoded analysis file; `file_name` is only used in errors."""
     params = data.params
     board = build_dfrc_board(params.white_id, params.black_id)
     root = data.analysis_tree
@@ -47,12 +76,12 @@ def load_tree(path: Path, key: str | None = None) -> Tree:
     root_id = next(ids)
     if moves_known:
         children = tuple(
-            _replayed_node(c, 1, board, ids, path.name) for c in root.children
+            _replayed_node(c, 1, board, ids, file_name) for c in root.children
         )
     else:
         children = tuple(_legacy_node(c, 1, ids) for c in root.children)
     return Tree(
-        key=path.stem if key is None else key,
+        key=key,
         white_id=params.white_id,
         black_id=params.black_id,
         white=get_chess960_position(params.white_id),

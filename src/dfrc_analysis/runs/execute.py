@@ -94,10 +94,11 @@ async def analyse_run(
     results_dir: Path,
     timestamp: Callable[[], str],
     hooks: RunHooks = NO_HOOKS,
+    packed_dir: Path | None = None,
 ) -> list[int]:
-    """Analyse the manifest's missing positions chunk by chunk; return the ids saved now."""
+    """Analyse the manifest's positions that are neither saved nor packed, chunk by chunk; return the ids saved now."""
     results_dir.mkdir(parents=True, exist_ok=True)
-    todo = pending_ids(manifest.ids, done_ids(results_dir))
+    todo = pending_ids(manifest.ids, done_ids(results_dir, packed_dir))
     saved: list[int] = []
     for chunk in plan_chunks(todo, manifest.chunk_size):
         hooks.chunk_started(len(chunk))

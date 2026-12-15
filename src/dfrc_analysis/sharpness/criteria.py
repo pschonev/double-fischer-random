@@ -118,6 +118,7 @@ def default_scorers() -> tuple[Scorer, ...]:
         _make_scorer("regret", 0.04),
         _make_scorer("playable_lines", 1.0),
         _make_scorer("relative_lines", 1.0),
+        _make_scorer("line_traps", 1.0),
     )
 
 

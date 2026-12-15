@@ -1,3 +1,6 @@
+from dataclasses import replace
+
+from dfrc_analysis.sharpness.line_traps import compute_line_traps
 from dfrc_analysis.sharpness.params import ParamSpec
 from dfrc_analysis.sharpness.relative import compute_relative_lines
 from dfrc_analysis.sharpness.variants import (
@@ -388,7 +391,59 @@ RELATIVE_LINES = Variant(
     compute=compute_relative_lines,
 )
 
-VARIANTS = (COUNT_V1, REGRET, PLAYABLE_LINES, RELATIVE_LINES)
+LINE_TRAP_BAND = {"band_good": 20.0, "band_bad": 70.0}
+
+LINE_TRAPS = Variant(
+    name="line_traps",
+    label="Line traps",
+    description=(
+        "Same move judgement as relative lines with a stricter band (playable up to "
+        "20 cp worse, unplayable from 70 cp), but sharp decisions are counted along "
+        "each line instead of averaged over the tree: the score is the chance that a "
+        "side meets a sharp decision on the way, normalised to two own decisions."
+    ),
+    params=tuple(
+        replace(spec, default=LINE_TRAP_BAND[spec.key])
+        if spec.key in LINE_TRAP_BAND
+        else spec
+        for spec in RELATIVE_LINES.params
+    ),
+    metrics=(
+        MetricInfo(
+            key="reach",
+            label="Reach",
+            kind="scalar",
+            description="Probability of reaching the node when replies are chosen by a softmax over loss.",
+        ),
+        MetricInfo(
+            key="choice_prob",
+            label="Choice probability",
+            kind="scalar",
+            description="Probability that the parent's mover picks this move.",
+        ),
+        MetricInfo(
+            key="decision",
+            label="Decision weight",
+            kind="scalar",
+            description="0 for forced or obvious nodes, 1 with two or more real options.",
+        ),
+        MetricInfo(
+            key="node_sharpness",
+            label="Node sharpness",
+            kind="scalar",
+            description="1 with a single playable reply, falling steeply to 0 when all real options are playable.",
+        ),
+        MetricInfo(
+            key="trap",
+            label="Trap",
+            kind="scalar",
+            description="Decision weight x node sharpness: the chance this node costs its mover the balance.",
+        ),
+    ),
+    compute=compute_line_traps,
+)
+
+VARIANTS = (COUNT_V1, REGRET, PLAYABLE_LINES, RELATIVE_LINES, LINE_TRAPS)
 
 
 def find_variant(name: str) -> Variant:

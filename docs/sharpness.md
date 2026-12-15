@@ -15,7 +15,7 @@ Consequences:
 - Step 1 needs a dependable veto at the sharp end and cutoffs for pass and fail. The natural bar is the standard position's own balance, sharpness and playability, which still has to be analysed with the same pipeline.
 - Step 2 needs resolution among positions that all pass. With top-5 moves over three plies, every position whose five moves are all playable saturates near sharpness 0, so such positions tie. A wider or deeper tree or an additional measure may be needed for ranking.
 
-Code: `src/dfrc_analysis/sharpness/` (pure), `src/dfrc_analysis/web/` (API), `frontend/` (viewer). Run the viewer with `uv run poe web`.
+Code: `src/dfrc_analysis/sharpness/` (pure), `src/dfrc_analysis/web/` (loader and static export), `web/` (explorer page). Compare variants with `uv run poe scorecard` and `uv run poe kd-study`; build the explorer data with `uv run poe web-export`.
 
 ## 1. Vocabulary
 
@@ -128,6 +128,8 @@ Code: `registry.py`, `variants.py`.
 | Colour combine | harmonic mean of headroom | harmonic (default), worst, mean | harmonic (default), worst, mean | harmonic (default), worst, mean |
 | Rescale | linear, cap 1 | viewer default cap 0.04 (linear or logistic) | linear, cap 1 | linear, cap 1 |
 
+`line_traps` (section 4.3) uses the `relative_lines` node judgement with a stricter band (20/70 cp) and aggregates along lines instead of averaging; it is the explorer's default since 2026-12-15.
+
 Notes on the existing variants:
 
 - `count_v1` is also used by the DB pipeline (`analysis/eval.py`). It rates a forced tree 1.0 and is linear in node count (P3 fails).
@@ -182,18 +184,48 @@ In plain words: a move is judged by what it loses against the best move availabl
 
 The balance of the root stays absolute: only the judgement of moves is relative.
 
+### 4.3 `line_traps` (explorer default)
+
+Code: `line_traps.py`. Node judgement exactly as in 4.2 (`d_v`, `s_v`, `p_c`), with band defaults 20/70 cp instead of 30/100.
+
+```text
+t_v      = d_v * s_v                                   trap at node v for its mover
+surv_X(v) = (1 - t_v if X moves at v else 1) * sum over considered c of p_c * surv_X(c)
+T_X      = 1 - surv_X(root)                            chance X meets a trap along the line
+S_X      = 1 - (1 - T_X)^(2 / n_X)                     n_X = X's own decisions in the tree (R10)
+S        = 1 - H(1 - S_W, 1 - S_B)                     H = harmonic mean
+```
+
+In plain words: follow the game down the tree the way players would choose moves, and ask how likely each side is to run into a spot where only one move keeps the balance. One such spot on a main line counts fully; it is not averaged away by all the harmless decisions around it. The result is scaled to two own decisions so the score does not grow just because the tree is deeper. A move counts as fully playable up to about 0.2 pawns worse than the best and as unplayable from about 0.7 pawns worse: at Super GM level, giving away more than half a pawn is a real mistake.
+
+Why this replaced the average (2026-12-15): on real trees, `relative_lines` never went above 0.17 even for positions with a clear only move at White's first turn, because one trap was averaged with many harmless nodes and the 30/100 band counted 60-80 cp losses as half playable. See section 5.1.
+
 ## 5. Findings
 
-### 5.1 Real data (34 analysed positions)
+### 5.1 Real data
 
-- 73 stored analyses, all config XS; 39 are root-only (|root eval| >= 50, never expanded), 34 are usable.
-- All existing files use the **legacy format**: a node's `move` is the best reply from that node's position, not the move that led to it. Boards and forced-move detection are unavailable for them. New data from the current analyzer has true move labels.
-- `count_v1` and `regret` correlate only 0.46. `count_v1` rates pruned trees very sharp (up to 0.83); `regret` rates them about 0.02.
-- Raw regret totals are 0.01-0.04. Rescaled with cap 0.04 the correlation of playability with balance is about 0.88 and with the sharp score about 0.43: balance still dominates.
-- The harmonic mean follows the smaller component. At balance threshold 50 the median balance score is only 0.33 (most positions are 20-50 cp from equal), so balance is usually the smaller one. Equal influence needs similar distributions for both components.
-- The pipeline's balance score is a ramp from 1.0 at 0 cp to 0.0 at the threshold (midpoint at threshold/2), not a plateau. +0.3 with threshold 50 already scores about 0.03. If the intent is "up to +-0.3 is fully balanced", the function does not implement that.
-- Outliers exist: position 8000 (Black 0.41) has a single playable Black reply after two of White's first moves, alternatives lose 90-200 cp. See 7.1 for the full results.
-- Known data/code issues: the current analyzer's transposition table returns a cached node with the first path's `move` (can affect 4-ply `S` configs); `scripts/run_analysis.py` imports a function that no longer exists in `analyzer.py`; `tests/test_analysis_results.py` fails to import.
+Every analysis before 2026-12-15 was run without castling rights and has been removed from the findings (archived in `archive/no-castling/`).
+
+**Sharpness study, 2026-12-15** (68 positions with full S2 trees from `s2-screen-1` and `s2-siblings-1`; scripts were temporary, numbers reproducible from the trees):
+
+- Most decisions are easy. Gap between best and second-best move: median 6 cp, 90 % at most 27 cp, 1 % at least 83 cp. In 87 % of decision points all five moves are inside the 30/100 band.
+- `relative_lines` stayed at median 0.01, max 0.17, for two reasons: averaging (one trap among about 30 harmless nodes per side counts a few percent) and the lenient band (alternatives losing 60-80 cp counted as half playable).
+- References for the band. Lichess judges a move by the win chances it loses (same logistic as `score_loss`): inaccuracy 0.1, mistake 0.2, blunder 0.3 on the -1..1 scale, which near equality is about 55, 110 and 170 cp. Regan and Haworth (2011, "Intrinsic Chess Ratings") fit a move-choice model to 2700-rated players (s = 0.080, c = 0.513); it gives a 2700 player about 19 % chance of missing the only move in 826779 (alternatives 63-80 cp worse). Used alone as a score it fails R3 and R4 (it treats forced moves and 400 cp blunders as 4-16 % errors), so it is a calibration reference for the choice model, not a replacement.
+- Engine noise measured at about 6-8 cp between reruns. A 15/55 band was too close to it (worst spread 0.25 per position at 8 cp noise); 20/70 holds rank stability 0.94 with worst spread 0.065.
+- Effect of `line_traps` (20/70, along lines) on the explorer data at the time (85 trees): sharpness median 0.08, max 0.96. Of 42 positions with balance >= 0.7, one drops below playability 0.6:
+
+| Position | Root | `relative_lines` | `line_traps` | Playability | What happens |
+|---|---|---|---|---|---|
+| 363798 | +14 | 0.03 | 0.61 | 0.95 -> 0.55 | only 1.g3 holds; every other first move gives Black +0.42 to +0.51 |
+| 659764 | +17 | 0.16 | 0.41 | 0.86 -> 0.71 | Black must find ...b6 in the f3/f4 lines; alternatives lose 1.3-3.6 pawns |
+| 826779 | +49 | 0.17 | 0.96 | about 0.05 either way | only 1.e4 keeps the edge; already excluded by balance |
+| 518 (standard) | +23 | 0.00 | 0.02 | 0.88 -> 0.87 | several good moves everywhere |
+
+- Most balanced positions are not sharp, and that is a finding, not a calibration problem: the score is not stretched to fill [0, 1].
+- Not solved: 38 % of only-move spots (123 of 325) are captures or recaptures, which are usually easy to see. Without a model of how hard a move is to find (open question 1, HumanEval) this is reported, not scored.
+
+
+Code-level observation that does not depend on data: the balance score is a ramp from 1.0 at 0 cp to 0.0 at the threshold (midpoint at threshold/2), not a plateau. +0.3 with threshold 50 already scores about 0.03. If the intent is "up to +-0.3 is fully balanced", the function does not implement that (open question 5).
 
 ### 5.2 Synthetic trees (`playable_lines`)
 
@@ -212,38 +244,30 @@ What breaks:
 
 Other variants: `count_v1` rates forced as 1.0; `regret` rates -400 blunders sharpest.
 
-### 5.3 Engine benchmark and noise (2026-12-14)
+### 5.3 Engine benchmark (2026-12-14)
 
-Stockfish 19, config XS, 6 positions (8000, 12000, 15001, 13001, 16008, 5000), 12 of 15 cores, light parallel desktop use (timings are indicative). Each mode was run twice.
+Stockfish 19, config XS, 6 positions, 12 of 15 cores, light parallel desktop use (timings are indicative). Each mode was run twice. The positions lacked castling rights; that does not affect the speed comparison, but the eval agreement and noise numbers from this benchmark were removed and must be re-measured (R19).
 
 | Mode | Run 1 | Run 2 |
 |---|---|---|
 | batch (12 single-thread engines) | 232 s | 225 s |
 | single (1 engine, 12 threads) | 1162 s | 1809 s |
 
-| Comparison | Same top-5 moves | Move eval diff median / p90 / max | Root diff median / max |
-|---|---|---|---|
-| batch vs batch | 93 % | 4 / 13 / 76 cp | 0 / 0 |
-| single vs single | 92 % | 4 / 10 / 43 cp | 4 / 20 |
-| batch vs single | 88-91 % | 6-7 / 16-17 / 68-99 cp | 4-7 / 24 |
-
-- Batch is 5-8x faster and is the default mode. Its root eval is reproducible (one single-thread engine, depth 30); deeper nodes vary because the shared transposition order differs between runs.
-- Engine noise between runs is about 4 cp median and 10-13 cp at the 90th percentile, below the 20 cp assumed by R13.
-- `relative_lines` totals vary by at most 0.06 between runs (8000: 0.22-0.28; 5000: 0.02-0.07). The outliers 8000 and 12000 stay on top in every run.
-- Pruning varies with noise: in batch run 2, 5000 had 36 nodes instead of 66 and 16008 had 126 instead of 156, because a node near the prune threshold (50 cp in XS) fell on the other side. With `prune_threshold` 150 (S2, REF) this matters less.
-- Root evals differ from the old XS files by up to 29 cp (15001: +3 then, +32 now), probably an older Stockfish version, which old files do not record. Balance at threshold 50 reacts strongly to that (15001: about 0.99 then, 0.35 now), so balance needs either a wider threshold or several engine runs before it is used as a filter.
+- Batch is 5-8x faster with the same agreement between repeats as single, and is the default mode.
+- Pruning varies with engine noise: a node near the prune threshold (50 cp in XS) can fall on either side between runs. With `prune_threshold` 150 (S2, REF) this matters less.
 
 ## 6. Evaluation
 
 Code: `criteria.py` (criteria R1 to R16, scorers), `synthetic.py` (tree builders, populations, noise, shifts), `scorecard.py`. Tests: `tests/test_sharpness_criteria.py`.
 
-- A **scorer** is a variant with resolved default parameters and a cap. Sharpness in [0, 1] is `1 - forgiveness(raw, 0, cap, "linear")`. Default scorers: `count_v1` (cap 1), `regret` (cap 0.04, the viewer default), `playable_lines` (cap 1), `relative_lines` (cap 1).
+- A **scorer** is a variant with resolved default parameters and a cap. Sharpness in [0, 1] is `1 - forgiveness(raw, 0, cap, "linear")`. Default scorers: `count_v1` (cap 1), `regret` (cap 0.04, the viewer default), `playable_lines` (cap 1), `relative_lines` (cap 1), `line_traps` (cap 1).
 - Each criterion computes one value and, for checks, a pass flag. Seeds are fixed inside the criteria, so results are deterministic. R14 is report-only.
 - Populations: three random generators with a hidden difficulty (higher = sharper): `gap` (cumulative exponential gaps, hidden mean gap 3-60 cp), `count` (each alternative playable with hidden probability p, else a real mistake; difficulty 1 - p), `mixed` (like `gap`, plus forced nodes with probability 0.2 and occasional blunders of 300-500 cp).
 - R1 checks the raw variant values, because the rescale clamps to [0, 1] by construction.
-- Expected failures today (marked xfail in the tests, with reasons; the tests run every criterion on `playable_lines` and `relative_lines`):
+- Expected failures today (marked xfail in the tests, with reasons; the tests run every criterion on `playable_lines`, `relative_lines` and `line_traps`):
   - `playable_lines`: R6, R7, R11, R15, R16.
   - `relative_lines`: R13 (rank stability 0.94 against the 0.95 target; worst sd 0.18 is inside the 0.20 target).
+  - `line_traps`: R7 (0.060 change per cp against 0.05: the stricter band moves faster), R12 (0.79 on `gap`, just below 0.8), R13 (0.84 at 20 cp noise; 0.94 at the measured 6-8 cp).
 - Remove an id from `EXPECTED_FAILURES` once the variant fixes it; strict xfail forces this.
 - R6 compares the edited node's own sharpness before and after the edit (a one-ply tree of that node and its replies, scored for the node's mover). The whole-tree rise share is printed in the detail as information.
 - R12 grades `gap` and `count`; `mixed` is shown in the detail only.
@@ -257,29 +281,30 @@ uv run pytest tests/test_sharpness_criteria.py
 
 ### Scorecard snapshot
 
-Generated 2026-12-14 with default parameters (regenerate with `uv run poe scorecard`). ✅ pass, ❌ fail, — report only or not applicable.
+Generated 2026-12-15 with default parameters (regenerate with `uv run poe scorecard`). ✅ pass, ❌ fail, — report only or not applicable.
 
-| ID | Criterion | Target | count_v1 | regret | playable_lines | relative_lines |
-|---|---|---|---|---|---|---|
-| R1 | Scores in [0,1] | min >= 0 and max <= 1 | 0.000 ✅ | 0.000 ✅ | 0.000 ✅ | 0.000 ✅ |
-| R2 | All playable is not sharp | max total <= 0.05 | 0.001 ✅ | 0.288 ❌ | 0.000 ✅ | 0.000 ✅ |
-| R3 | One real line is sharp | min total >= 0.95 | 0.622 ❌ | 1.000 ✅ | 1.000 ✅ | 1.000 ✅ |
-| R4 | Trivial lines are not sharp | max total <= 0.05 | 1.000 ❌ | 1.000 ❌ | 0.000 ✅ | 0.000 ✅ |
-| R5 | Second option matters most | non-increasing and (s1-s2)/(s4-s5) >= 3 | 0.117 ❌ | 0.000 ❌ | 10.000 ✅ | 10.000 ✅ |
-| R6 | More playable is never sharper | share of edited nodes whose own sharpness rises = 0 | 0.121 ❌ | 0.000 ✅ | 0.195 ❌ | 0.000 ✅ |
-| R7 | Smooth | max change per 1 cp <= 0.05 | 0.557 ❌ | 0.023 ✅ | 1.000 ❌ | 0.050 ✅ |
-| R8 | Per-node judgement | strictly increasing in narrow node count | 0.000 ❌ | 0.000 ❌ | 0.004 ✅ | 0.047 ✅ |
-| R9 | Early narrowness weighs more | white(early) > white(late) | 0.738 ✅ | 0.619 ✅ | 0.261 ✅ | 0.141 ✅ |
-| R10 | Depth independence | max spread over depth <= 0.02 | 0.197 ❌ | 0.000 ✅ | 0.000 ✅ | 0.000 ✅ |
-| R11 | Colour symmetry | max difference <= 0.02 | 0.274 ❌ | 0.002 ✅ | 0.138 ❌ | 0.002 ✅ |
-| R12 | Signal | min Spearman over gap and count >= 0.8 (mixed report only) | 0.827 ✅ | 0.717 ❌ | 0.867 ✅ | 0.871 ✅ |
-| R13 | Noise robustness | rank stability >= 0.95 and worst sd <= 0.20 | 0.986 ✅ | 0.723 ❌ | 0.960 ✅ | 0.937 ❌ |
-| R14 | Resolution among good positions | share with total <= 0.02 (lower is better), IQR in detail | 0.050 — | 0.000 — | 0.115 — | 0.105 — |
-| R15 | Relative judgement | max spread over offsets <= 0.02 | 0.465 ❌ | 0.002 ✅ | 0.344 ❌ | 0.008 ✅ |
-| R16 | Nobody is perfect | no unreachable moves, no out-of-order nodes | nan — | 0.000 ✅ | 0.195 ❌ | 0.000 ✅ |
+| ID | Criterion | Target | count_v1 | regret | playable_lines | relative_lines | line_traps |
+|---|---|---|---|---|---|---|---|
+| R1 | Scores in [0,1] | min >= 0 and max <= 1 | 0.000 ✅ | 0.000 ✅ | 0.000 ✅ | 0.000 ✅ | 0.000 ✅ |
+| R2 | All playable is not sharp | max total <= 0.05 | 0.001 ✅ | 0.288 ❌ | 0.000 ✅ | 0.000 ✅ | 0.000 ✅ |
+| R3 | One real line is sharp | min total >= 0.95 | 0.622 ❌ | 1.000 ✅ | 1.000 ✅ | 1.000 ✅ | 1.000 ✅ |
+| R4 | Trivial lines are not sharp | max total <= 0.05 | 1.000 ❌ | 1.000 ❌ | 0.000 ✅ | 0.000 ✅ | 0.000 ✅ |
+| R5 | Second option matters most | non-increasing and (s1-s2)/(s4-s5) >= 3 | 0.117 ❌ | 0.000 ❌ | 10.000 ✅ | 10.000 ✅ | 3.226 ✅ |
+| R6 | More playable is never sharper | share of edited nodes whose own sharpness rises = 0 | 0.121 ❌ | 0.000 ✅ | 0.195 ❌ | 0.000 ✅ | 0.000 ✅ |
+| R7 | Smooth | max change per 1 cp <= 0.05 | 0.557 ❌ | 0.023 ✅ | 1.000 ❌ | 0.050 ✅ | 0.060 ❌ |
+| R8 | Per-node judgement | strictly increasing in narrow node count | 0.000 ❌ | 0.000 ❌ | 0.004 ✅ | 0.047 ✅ | 0.024 ✅ |
+| R9 | Early narrowness weighs more | white(early) > white(late) | 0.738 ✅ | 0.619 ✅ | 0.261 ✅ | 0.141 ✅ | 0.936 ✅ |
+| R10 | Depth independence | max spread over depth <= 0.02 | 0.197 ❌ | 0.000 ✅ | 0.000 ✅ | 0.000 ✅ | 0.000 ✅ |
+| R11 | Colour symmetry | max difference <= 0.02 | 0.274 ❌ | 0.002 ✅ | 0.138 ❌ | 0.002 ✅ | 0.000 ✅ |
+| R12 | Signal | min Spearman over gap and count >= 0.8 (mixed report only) | 0.827 ✅ | 0.717 ❌ | 0.867 ✅ | 0.871 ✅ | 0.793 ❌ |
+| R13 | Noise robustness | rank stability >= 0.95 and worst sd <= 0.20 | 0.986 ✅ | 0.723 ❌ | 0.960 ✅ | 0.937 ❌ | 0.842 ❌ |
+| R14 | Resolution among good positions | share with total <= 0.02 (lower is better), IQR in detail | 0.050 — | 0.000 — | 0.115 — | 0.105 — | 0.050 — |
+| R15 | Relative judgement | max spread over offsets <= 0.02 | 0.465 ❌ | 0.002 ✅ | 0.344 ❌ | 0.008 ✅ | 0.009 ✅ |
+| R16 | Nobody is perfect | no unreachable moves, no out-of-order nodes | nan — | 0.000 ✅ | 0.195 ❌ | 0.000 ✅ | 0.000 ✅ |
 
 Reading it:
 
+- `line_traps` passes every structural check including R9 by a wide margin (0.94: an early only move dominates). It fails R7, R12 and R13 narrowly, all because a stricter band reacts more strongly to small eval changes; at the measured engine noise it keeps rank 0.94.
 - `relative_lines` passes every check except R13: rank stability under 20 cp noise is 0.94 (target 0.95), worst-scenario sd 0.18. The noisy case is alternatives losing about 80 cp, where the 30 -> 100 cp playable ramp is steepest. R7 passes exactly at the target (0.050).
 - `playable_lines` fails R6, R7, R11, R15 and R16. R6/R7 are the cliff and blunder flaws; R11, R15 and R16 come from the absolute band and the reach model (section 5.2).
 - R11: the colour asymmetry only appears when alternatives lose about 70 cp, so that reach flows into slightly worse lines whose evals have drifted. With alternatives at 150 or 400 cp the mirror is exact. `regret`, which is relative, passes.
@@ -342,14 +367,8 @@ Two-stage screening:
 
 Statistics:
 
-- With n random positions and zero outliers found, the 95% upper bound on the outlier rate is about 3/n: 34 positions -> about 9%, 300 -> about 1%.
-- With 34 positions, a 1% outlier rate is seen at least once with probability only about 29% (1 - 0.99^34).
-
-Current sample limits:
-
-- 34 usable positions, clustered in id ranges (13000-13025, 15000-15017).
-- Only balanced roots were expanded; all files are legacy format; config k = 5, d = 3.
-- The analyzer prunes on |eval| >= 50, so near-limit positions have few judged nodes (13003: 7 engine calls instead of 31).
+- With n random positions and zero outliers found, the 95% upper bound on the outlier rate is about 3/n: 300 positions -> about 1%.
+- A 1% outlier rate is seen at least once in 34 positions with probability only about 29% (1 - 0.99^34), in 300 with about 95%.
 
 Plan:
 
@@ -359,27 +378,20 @@ Plan:
 | About 300 random balanced positions | k = 5, d = 4 (about 156 calls each) | Volatility statement and outlier rate |
 | About 20 positions (top flagged of the 300 plus random) | `REF` | Validate the screen (recall, precision) |
 
-First real-data results (2026-12-14, 34 positions, `relative_lines`):
-
-- Total sharpness: median 0.00, 90th percentile 0.03, max 0.28; 23 of 34 are at 0.
-- Alternatives are close to the best move: median loss of the 2nd move 6 cp, of the 5th move 29 cp; the 2nd move loses > 60 cp in 1% of nodes.
-- Top candidates: 8000 (Black 0.41: after two of White's first moves Black has a single playable reply, alternatives lose 90-200 cp) and 12000.
-- 5000 drops from 0.22 (`playable_lines`) to 0.03 because its root at -39 made White's moves look unplayable under the absolute band.
-- R17: forgiveness median 1.00 (IQR 0.01) vs balance median 0.33 (IQR 0.80); playability ranks like balance (Spearman 1.00).
-- Truncation (rank agreement with the k = 5, d = 3 run): k = 4, d = 3 Spearman 0.85; k = 5, d = 2 0.82; k = 2, d = 2 0.31. Rank agreement is inflated by ties near 0, so recall and absolute change matter more.
-- Width k = 4 -> 5 still changes ranks, so k = 5 may not be saturated.
-
 ## 8. Decisions log and open questions
 
 Decisions (project owner):
 
+- 2026-12-15: **`line_traps` is the explorer's sharpness** (band 20/70 cp, traps counted along lines, normalised to two own decisions). Do not stretch the score to the data: if few positions are sharp, that is the finding. `relative_lines` stays for comparison.
 - The playable band must **taper smoothly**, not cut off binary.
 - 2026-12-14: **relative loss replaces the absolute band** for judging moves (`relative_lines`): a move is judged by the win probability it loses against the best sibling (R15). Balance stays absolute at the root.
+- 2026-12-15: **balance = 1 − (root eval / 50 cp)², 0 beyond 50 cp** (scoring only, set in `web/export.py`): flat near 0.00, 0.75 at ±0.25 (a real edge at top level), 0 at ±0.50; the standard position (+0.23) scores 0.79. Mate counts as 0. Exploration is separate: root ±50 and prune 150 stay in the analysis configs. Scoring parameters can be changed and re-exported without new engine runs.
+- 2026-12-15: **all results before this date are invalid** (no castling rights in the starting FEN). Findings based on them were removed, the data archived in `archive/no-castling/`.
 - 2026-12-14: **obvious-blunder ramp 150 -> 350 cp** (was 100 -> 200). The old values left no room for real-but-bad moves and caused the cliff (section 5.2, item 1).
 - 2026-12-14: **forced and obvious nodes count as decision weight 0** in the average (no exclusion), so a sharp decision followed by a forced move by the same side scores 0.5 for that side.
 - 2026-12-14: **reach is a softmax over loss with tau 40 cp**, so every considered move can be played and worse moves are played less often (R16).
 - A line becomes **trivial** whenever a move is forced or extremely obvious, at any ply. That does not make the earlier steps trivial if they had real alternatives: triviality is judged per node.
-- Starting values: playable up to about 0.3 pawns, a huge blunder about 1 pawn. These are placeholders. Once data exists, constants are cheap to recalculate and adjust.
+- Starting values (superseded for `line_traps` by 20/70 on 2026-12-15): playable up to about 0.3 pawns, a huge blunder about 1 pawn. These are placeholders. Once data exists, constants are cheap to recalculate and adjust.
 - **Early vs late**: decided as implicit (no explicit weight); reach does give a single early narrow node more weight than a late one (R9).
 - **Root offset**: a known small effect, handled by the harmonic mean of balance and forgiveness; at most about 0.06 playability between a root at 0 and +20.
 
@@ -390,10 +402,10 @@ Under review:
 Open questions:
 
 1. **Trivial detection**: whether the cp-gap heuristic and forced moves are enough to detect "extremely obvious" moves such as recaptures with several legal moves.
-2. **Band and huge-blunder constants**: placeholders 30/100 cp (band) and 100/200 cp (obviousness gap). Tune once data and the viewer show the effect; also consider showing the win-probability equivalent.
-3. **Aggregation**: average over reached nodes versus sum of win-probability changes; per colour, then harmonic mean or worst of the two.
+2. **Band and huge-blunder constants**: band 20/70 cp for `line_traps` (30/100 in `relative_lines`), obvious blunders 150/350 cp. Next calibration source: fit the choice temperature to Regan's 2700 model or to Maia. Tune once data and the viewer show the effect; also consider showing the win-probability equivalent.
+3. ~~Aggregation~~: decided 2026-12-15 for the explorer: chance of a trap along the line (`line_traps`). Colour combine stays harmonic.
 4. **Draw probability**: win probability alone is currently used; Stockfish's own WDL adds no information beyond eval and ply, so a draw dimension would need another source.
-5. **Balance plateau**: should balance have a flat top up to +-0.3?
+5. ~~Balance plateau~~: decided 2026-12-15, see the decisions log.
 6. **Depth stability**: does 3-ply sharpness rank positions like 4-ply? Section 7 answers this with data once the REF run exists (Stockfish is not installed in the development environment).
 7. **Ground truth**: no objective label exists. Option: rate 10-15 positions by hand in the viewer and check which variant ranks them best.
 8. **Resolution (R14)**: whether a wider or deeper tree or an extra measure is needed to rank positions that all pass.

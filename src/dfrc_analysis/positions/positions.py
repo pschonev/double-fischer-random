@@ -7,6 +7,7 @@ from tqdm import tqdm
 logger = logging.getLogger(__name__)
 
 N_FRC: Final[int] = 960  # number of possible Fischer Random Chess positions
+FILES: Final[str] = "abcdefgh"
 
 # Pre-computed knight position pairs for each value of n (0-9)
 # fmt: off
@@ -66,13 +67,20 @@ def get_chess960_position(scharnagl: int) -> str:
     return "".join(position)
 
 
+def castling_files(setup: str) -> str:
+    """Shredder castling letters (outer rook files) for one Chess960 setup, e.g. "HA"."""
+    rooks = [i for i, piece in enumerate(setup.lower()) if piece == "r"]
+    return "".join(FILES[i] for i in reversed(rooks))
+
+
 def build_dfrc_board(white_id: int, black_id: int) -> chess.Board:
-    """Build the DFRC starting board for a pair of Chess960 position ids."""
+    """Build the DFRC starting board, with full castling rights, for two Chess960 ids."""
     white = get_chess960_position(white_id)
     black = get_chess960_position(black_id)
+    rights = castling_files(white).upper() + castling_files(black)
     board = chess.Board(chess960=True)
     board.set_fen(
-        f"{black.lower()}/pppppppp/8/8/8/8/PPPPPPPP/{white.upper()} w - - 0 1",
+        f"{black.lower()}/pppppppp/8/8/8/8/PPPPPPPP/{white.upper()} w {rights} - 0 1",
     )
     return board
 

@@ -66,17 +66,55 @@ Defined in [sharpness.md](sharpness.md): **balanced** (the engine sees no clear 
 
 ## Id convention
 
-A DFRC position is a pair (White's setup, Black's setup), each a Chess960 index 0..959. Its id is
+A DFRC position is a pair (White's setup, Black's setup). Each setup is a Chess960 number 0..959 in the standard Scharnagl numbering (the one used by Lichess and python-chess: 0 = BBQNNRKR, 518 = RNBQKBNR, 959 = RKRNNQBB). Two notations:
+
+- **Pair notation** `W/B`, e.g. `518/0`: readable, for people.
+- **DFRC id**, one number 0..921,599: for files, URLs and databases.
+
+### Specification
+
+With `n = 960`, White number `w` and Black number `b`:
 
 ```text
-dfrc_id = chess960_to_dfrc_uid(white_id, black_id)
+id(w, b) = w                                   if w == b
+id(w, b) = n + w·(n − 1) + (b if b < w else b − 1)   otherwise
 ```
 
-- The 960 mirrored positions (`white == black`) take the ids 0..959, so id = index. The standard position is 518.
-- All other pairs take 960..921,599, row by row. All 921,600 ids are distinct positions.
+Inverse, for an id `u`:
+
+```text
+u < n:   w = b = u
+else:    r = u − n;  w = r div (n − 1);  c = r mod (n − 1);  b = c if c < w else c + 1
+```
+
+Code: `chess960_to_dfrc_uid(white_id, black_id)` and `dfrc_to_chess960_uids(dfrc_id)` in `positions/positions.py`; the web explorer ports both (`web/src/siblings.ts`) and its build checks them against Python.
+
+**Design choice:** the 960 positions with the same setup on both sides take ids 0..959, so a Chess960 number carries over unchanged: Chess960 position 518 (standard chess) is DFRC id 518. All other pairs follow row by row (by White number, then Black number, skipping the diagonal). All 921,600 ids are distinct positions.
+
+Reference values:
+
+| Pair `W/B` | White | Black | DFRC id |
+|---|---|---|---|
+| 0/0 | BBQNNRKR | bbqnnrkr | 0 |
+| 518/518 | RNBQKBNR | rnbqkbnr | 518 |
+| 959/959 | RKRNNQBB | rkrnnqbb | 959 |
+| 0/1 | BBQNNRKR | bqnbnrkr | 960 |
+| 1/0 | BQNBNRKR | bbqnnrkr | 1919 |
+| 0/518 | BBQNNRKR | rnbqkbnr | 1477 |
+| 518/0 | RNBQKBNR | bbqnnrkr | 497722 |
+| 959/958 | RKRNNQBB | rkrnnbbq | 921599 |
+
+Starting FEN: Black's setup lowercase on rank 8, White's uppercase on rank 1, White to move, full castling rights. In Shredder-FEN the rights are the files of the outer rooks (518/0: `bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w HAhf - 0 1`); X-FEN, which python-chess's `fen()` and our exports use, writes `KQkq` whenever the rooks stand on the outermost files of their side and the file letter otherwise. Both describe the same rights.
+
+Footnote: Stockfish's opening book `DFRC_openings.epd` (official-stockfish/books) lists all 921,600 positions in a different order, line `w·960 + b` (0-based). That is a file order, not a numbering anyone refers to; the conversion is given for running our positions from that book.
+
+### Files
+
 - Result files are named `<dfrc_id>.json`; the id is always derived from the params, never from an old file name.
 
-Migration (2026-12-14): the 73 legacy XS files were named with the swapped pair (Black's index first). They were moved to `analysis/legacy-xs/` and renamed by `chess960_to_dfrc_uid(white_id, black_id)` of their params, so that a file name can no longer disagree with its content.
+Migration (2026-12-14): the 73 legacy XS files were named with the swapped pair (Black's index first). They were moved to `analysis/legacy-xs/` (now `archive/no-castling/analysis/legacy-xs/`, see below) and renamed by `chess960_to_dfrc_uid(white_id, black_id)` of their params, so that a file name can no longer disagree with its content.
+
+Castling (2026-12-15): `build_dfrc_board` gives every starting position full castling rights (outer rooks; Shredder-FEN `HAhf`, X-FEN `KQkq` for 518/0). Before that, every analysis used castling field `-`, so castling never happened. All such results are archived in `archive/no-castling/` and are neither loaded nor counted as analysed.
 
 ## Type conditions
 

@@ -18,7 +18,7 @@ StackItem = tuple[Node, float, float | None, float | None, float | None]
 
 
 @dataclass(frozen=True)
-class _RelativeSettings:
+class RelativeSettings:
     band_good: float
     band_bad: float
     obvious_from: float
@@ -44,14 +44,14 @@ def compute_relative_lines(
     params: Mapping[str, ParamValue],
 ) -> VariantResult:
     """Decision-weighted effective count of playable replies, judged by loss against the best reply."""
-    settings = _relative_settings(params)
+    settings = relative_settings(params)
     metrics: NodeMetrics = {}
     white_nodes: list[ColourNode] = []
     black_nodes: list[ColourNode] = []
     stack: list[StackItem] = [(tree.root, 1.0, None, None, None)]
     while stack:
         node, reach, prob, loss, weight = stack.pop()
-        judged = _judge(node, settings)
+        judged = judge_node(node, settings)
         metrics[node.id] = _relative_metrics(reach, prob, loss, weight, judged)
         if judged is None:
             continue
@@ -61,7 +61,7 @@ def compute_relative_lines(
         for child in node.children:
             if child.id not in considered_ids:
                 metrics[child.id] = _relative_metrics(0.0, 0.0, None, None, None)
-        probs = _choice_probs(judged.losses, settings.tau)
+        probs = choice_probs(judged.losses, settings.tau)
         for child, p, child_loss, child_weight in zip(
             judged.considered,
             probs,
@@ -77,7 +77,7 @@ def compute_relative_lines(
     return VariantResult(white, black, total, metrics)
 
 
-def _relative_settings(params: Mapping[str, ParamValue]) -> _RelativeSettings:
+def relative_settings(params: Mapping[str, ParamValue]) -> RelativeSettings:
     band_good = float(params["band_good"])
     band_bad = float(params["band_bad"])
     obvious_from = float(params["obvious_from"])
@@ -88,7 +88,7 @@ def _relative_settings(params: Mapping[str, ParamValue]) -> _RelativeSettings:
         raise ValueError("obvious_to must be greater than obvious_from")
     if obvious_from < band_bad:
         raise ValueError("obvious_from must be at least band_bad")
-    return _RelativeSettings(
+    return RelativeSettings(
         band_good=score_loss(band_good),
         band_bad=score_loss(band_bad),
         obvious_from=score_loss(obvious_from),
@@ -99,7 +99,7 @@ def _relative_settings(params: Mapping[str, ParamValue]) -> _RelativeSettings:
     )
 
 
-def _judge(node: Node, settings: _RelativeSettings) -> _Judged | None:
+def judge_node(node: Node, settings: RelativeSettings) -> _Judged | None:
     ranked = sorted(child_scores(node), key=lambda pair: pair[1], reverse=True)
     ranked = ranked[: settings.top_k]
     if not ranked:
@@ -134,7 +134,7 @@ def _node_sharpness(n_eff: float, options: float) -> float:
     return max(0.0, (1 / n_eff - 1 / options) / (1 - 1 / options))
 
 
-def _choice_probs(losses: tuple[float, ...], tau: float) -> list[float]:
+def choice_probs(losses: tuple[float, ...], tau: float) -> list[float]:
     weights = [math.exp(-loss / tau) for loss in losses]
     total = sum(weights)
     return [weight / total for weight in weights]

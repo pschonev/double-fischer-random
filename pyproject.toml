@@ -20,11 +20,12 @@ dependencies = [
     "duckdb>=1.2.0",
     "duckdb-engine>=0.15.0",
     "uvloop>=0.22.1",
+    "niquests>=3.11.0",
 ]
 
 [tool.uv]
 package = true
-default-groups = ["dev", "web"]
+default-groups = ["dev"]
 
 [dependency-groups]
 dev = [
@@ -35,24 +36,23 @@ dev = [
     "pytest>=8.3.4",
     "poethepoet>=0.40.0",
 ]
-web = [
-    "fastapi>=0.115",
-    "uvicorn>=0.34",
-    "httpx>=0.28",
-]
 
 [tool.poe.tasks]
-web = { sequence = ["web-install", "web-build", "web-dev"] }
-web-install ={ cmd = "npm install", cwd = "frontend" }
-web-build = { cmd = "npm run build", cwd = "frontend" }
-web-api = "python -m dfrc_analysis.web"
-web-ui = { cmd = "npm run dev", cwd = "frontend" }
+web-export = "python -m dfrc_analysis.web.export"
+web-install = { cmd = "npm install", cwd = "web" }
+web-serve = { cmd = "npm run dev", cwd = "web" }
+web-dev = { sequence = ["web-export", "web-serve"] }
+web-build = { cmd = "npm run build", cwd = "web" }
 scorecard = "python -m dfrc_analysis.sharpness.scorecard"
 kd-study = "python -m dfrc_analysis.sharpness.study"
 run-create = "python -m dfrc_analysis.runs create"
 run-start = "python -m dfrc_analysis.runs start"
 run-status = "python -m dfrc_analysis.runs status"
-web-dev = { shell = "python -m dfrc_analysis.web & api=$!; trap 'kill $api' EXIT INT TERM; cd frontend && npm run dev" }
+run-pack = "python -m dfrc_analysis.runs pack"
+candidates-ingest-twic = "python -m candidates.ingest_twic"
+candidates-ingest-fide = "python -m candidates.ingest_fide"
+candidates-ingest-circuit = "python -m candidates.ingest_circuit"
+candidates-build = "python -m candidates.build_dataset"
 
 [tool.pyright]
 typeCheckingMode = "basic"

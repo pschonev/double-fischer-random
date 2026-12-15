@@ -39,6 +39,13 @@ EXPECTED_FAILURES = MappingProxyType(
                 "R13": "rank stability 0.94 is just below the 0.95 target",
             },
         ),
+        "line_traps": MappingProxyType(
+            {
+                "R7": "stricter band: up to 0.06 change per cp (target 0.05)",
+                "R12": "signal 0.79 on the gap generator, just below 0.8",
+                "R13": "at 20 cp noise; holds rank 0.94 at the measured 6-8 cp",
+            },
+        ),
     },
 )
 SCORER_NAME = "playable_lines"

@@ -270,6 +270,23 @@ def make_data(tree: PositionNode, cfg: AnalysisConfig) -> AnalysisData:
     return AnalysisData(params, "test", tree, meta)
 
 
+def test_castling_moves_reach_the_tree() -> None:
+    """A position where castling is possible after one quiet move must offer it to the engine."""
+    board = build_dfrc_board(WHITE_ID, BLACK_ID)
+    for square in chess.SquareSet(chess.BB_RANK_1 | chess.BB_RANK_8):
+        piece = board.piece_at(square)
+        if piece and piece.piece_type not in (chess.KING, chess.ROOK):
+            board.remove_piece_at(square)
+    cfg = make_config([1, 1], [NEVER, NEVER])
+    (root,), _ = analyse(RuleEvaluator(), cfg, [board])
+    castles = [
+        child.move
+        for child in root.children
+        if board.is_castling(chess.Move.from_uci(child.move))
+    ]
+    assert len(castles) == 2
+
+
 def test_round_trip_and_loader_use_parent_eval(tmp_path: Path) -> None:
     cfg = load_config("XS")
     (tree,), _ = analyse(RuleEvaluator(spread=40), cfg, [dfrc_board()])

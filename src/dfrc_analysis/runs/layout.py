@@ -6,6 +6,7 @@ from dfrc_analysis.analysis.results import AnalysisParams
 from dfrc_analysis.positions.positions import chess960_to_dfrc_uid
 
 ANALYSIS_DIR = Path("analysis")
+RESULTS_DIR = Path("results")
 RUNS_DIR = Path("runs")
 
 

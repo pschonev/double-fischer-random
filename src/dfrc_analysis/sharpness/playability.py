@@ -39,6 +39,15 @@ def balance_score(
     return ramp(abs(eval_cp), 0.0, float(threshold), "logistic")
 
 
+def quadratic_balance(eval_cp: int | None, mate: int | None, zero_at: int) -> float | None:
+    """1 - (eval / zero_at)^2, 0 beyond zero_at: flat near 0.00, 0.75 at half of zero_at."""
+    if mate is not None:
+        return 0.0
+    if eval_cp is None:
+        return None
+    return max(0.0, 1.0 - (eval_cp / zero_at) ** 2)
+
+
 def forgiveness(
     total: float | None, good: float, cap: float, shape: Shape
 ) -> float | None:
