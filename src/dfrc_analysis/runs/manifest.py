@@ -80,12 +80,17 @@ def write_manifest(path: Path, manifest: RunManifest) -> None:
         f.write(render_manifest(manifest))
 
 
+def decode_manifest(data: bytes, name: str) -> RunManifest:
+    """Decode manifest TOML; its name must be `name` (the file name without suffix)."""
+    manifest = msgspec.toml.decode(data, type=RunManifest)
+    if manifest.name != name:
+        raise ValueError(f"manifest name {manifest.name!r} != file name {name!r}")
+    return manifest
+
+
 def load_manifest(path: Path) -> RunManifest:
     """Read one manifest; its name must match the file name."""
-    manifest = msgspec.toml.decode(path.read_bytes(), type=RunManifest)
-    if manifest.name != path.stem:
-        raise ValueError(f"{path}: manifest name {manifest.name!r} != file name")
-    return manifest
+    return decode_manifest(path.read_bytes(), path.stem)
 
 
 def manifested_ids(runs_dir: Path) -> set[int]:

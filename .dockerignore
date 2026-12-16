@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+.vscode
+**/__pycache__
+.pytest_cache
+.ruff_cache
+analysis/
+archive/
+data/
+docs/
+results/
+tests/
+web/

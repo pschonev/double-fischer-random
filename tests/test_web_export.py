@@ -1,6 +1,5 @@
 from pathlib import Path
 
-import chess
 import msgspec
 import pytest
 
@@ -13,17 +12,25 @@ from dfrc_analysis.analysis.results import (
     PositionNode,
 )
 from dfrc_analysis.positions.positions import build_dfrc_board, dfrc_to_chess960_uids
-from dfrc_analysis.positions.siblings import OPERATION_CODES, sibling_group_of
+from dfrc_analysis.positions.siblings import OPERATION_CODES
 from dfrc_analysis.sharpness.playability import quadratic_balance
+from dfrc_analysis.sharpness.registry import find_variant
 from dfrc_analysis.web.export import (
+    FIRST_PAGE_SIZE,
     ExportMeta,
     PositionTable,
+    RunInfo,
+    ScoreFixture,
     SiblingFixture,
     build_meta,
-    build_rows,
+    build_table,
     export,
     load_results,
+    row_scores,
+    score_definition,
+    score_fixture,
     sibling_fixture,
+    write_score_fixture,
     write_sibling_fixture,
 )
 
@@ -38,6 +45,7 @@ CONFIG = AnalysisConfig(
     root_threshold=NEVER,
     prune_threshold=NEVER,
 )
+COLUMNS = {"id", "cp", "mate", "sw", "sb", "run"}
 
 
 def node(
@@ -78,21 +86,19 @@ def write(
     path.write_bytes(msgspec.json.encode(data))
 
 
-def table_of(root: Path) -> PositionTable:
-    return build_rows(load_results(root))
+def table_of(root: Path) -> tuple[PositionTable, list[RunInfo]]:
+    return build_table(load_results(root))
 
 
-def test_one_row_per_id_sorted_with_all_results_counted(tmp_path: Path) -> None:
+def test_one_row_per_id_sorted_with_equal_length_columns(tmp_path: Path) -> None:
     write(tmp_path, "a", 518)
     write(tmp_path, "b", 518)
     write(tmp_path, "a", 498255)
     write(tmp_path, "a", 534)
 
-    table = table_of(tmp_path)
-    assert table.dfrc_id == [518, 534, 498255]
-    assert table.n_results == [2, 1, 1]
-    lengths = {len(getattr(table, name)) for name in table.__struct_fields__}
-    assert lengths == {3}
+    table, _ = table_of(tmp_path)
+    assert table.id == [518, 534, 498255]
+    assert {len(getattr(table, name)) for name in table.__struct_fields__} == {3}
 
 
 def test_larger_config_wins_then_newest_timestamp(tmp_path: Path) -> None:
@@ -103,63 +109,90 @@ def test_larger_config_wins_then_newest_timestamp(tmp_path: Path) -> None:
     write(tmp_path, "no-meta", 498255, "S", None)
     write(tmp_path, "with-meta", 498255, "S", OLD)
 
-    table = table_of(tmp_path)
-    assert (table.config[0], table.run[0]) == ("S2", "s2-old")
-    assert table.analysed_at[0] == OLD
-    assert table.run[1] == "tie-new"
-    assert table.run[2] == "with-meta"
-    assert table.engine[2] == "sf"
+    table, runs = table_of(tmp_path)
+    winners = [runs[i] for i in table.run]
+    assert [(r.name, r.config) for r in winners] == [
+        ("s2-old", "S2"),
+        ("tie-new", "S"),
+        ("with-meta", "S"),
+    ]
+    assert winners[0].analysed_to == OLD
+    assert winners[2].engine == "sf"
 
 
-def test_symmetry_group_and_operation_columns(tmp_path: Path) -> None:
-    for dfrc_id in (518, 534, 498255):
-        write(tmp_path, "a", dfrc_id)
+def test_runs_table_matches_run_indices_and_date_ranges(tmp_path: Path) -> None:
+    write(tmp_path, "early", 518, "XS", OLD)
+    write(tmp_path, "early", 534, "XS", NEW)
+    write(tmp_path, "late", 498255, "S", NEW)
+    write(tmp_path, "legacy", 40279, "XS", None)
 
-    table = table_of(tmp_path)
-    assert table.symmetry == ["mirrored", "mirrored", "flipped"]
-    assert (table.group_id[0], table.op_code[0]) == (518, "---")
-    assert table.group_id == [518, 518, 518]
-    assert table.op_code == ["---", "-WB", "--B"]
-    assert len(sibling_group_of(498255).members) == 4
-
-
-def test_fen_parses_as_chess960_with_castling_rights(tmp_path: Path) -> None:
-    write(tmp_path, "a", 518)
-    write(tmp_path, "a", 498255)
-
-    table = table_of(tmp_path)
-    assert table.fen[0].startswith("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq")
-    for fen in table.fen:
-        board = chess.Board(fen, chess960=True)
-        assert board.is_valid()
-        assert board.has_castling_rights(chess.WHITE)
-        assert board.has_castling_rights(chess.BLACK)
-    assert table.white[0] == table.black[0] == "rnbqkbnr"
+    table, runs = table_of(tmp_path)
+    by_id = {i: runs[r] for i, r in zip(table.id, table.run, strict=True)}
+    assert by_id[518] == by_id[534]
+    assert by_id[518] == RunInfo("early", "XS", "sf", OLD, NEW)
+    assert by_id[498255] == RunInfo("late", "S", "sf", NEW, NEW)
+    assert by_id[40279] == RunInfo("legacy", "XS", None, None, None)
+    assert len(runs) == 3
+    assert all(0 <= r < len(runs) for r in table.run)
+    assert set(table.run) == set(range(len(runs)))
 
 
-def test_expanded_tree_has_sharpness_and_playability(tmp_path: Path) -> None:
+def test_expanded_tree_stores_rounded_sharpness(tmp_path: Path) -> None:
     write(tmp_path, "a", 518)
 
-    table = table_of(tmp_path)
-    assert (table.root_cp[0], table.root_mate[0]) == (20, None)
-    assert table.balance[0] is not None
-    assert table.sharp_white[0] is not None
-    assert table.sharp_black[0] is not None
-    assert table.sharp_total[0] is not None
-    assert table.playability[0] is not None
-    assert 0.0 <= table.playability[0] <= 1.0
+    table, _ = table_of(tmp_path)
+    (result,) = load_results(tmp_path)
+    definition = score_definition()
+    sharp = find_variant(definition.variant).compute(result.tree, definition.params)
+    assert sharp.white is not None
+    assert sharp.black is not None
+    assert (table.cp[0], table.mate[0]) == (20, None)
+    assert table.sw[0] == round(sharp.white * 100)
+    assert table.sb[0] == round(sharp.black * 100)
+    for points in (table.sw[0], table.sb[0]):
+        assert isinstance(points, int)
+        assert 0 <= points <= 100
 
 
-def test_root_only_tree_has_balance_but_no_sharpness(tmp_path: Path) -> None:
+def test_root_only_tree_has_eval_but_no_sharpness(tmp_path: Path) -> None:
     write(tmp_path, "a", 40279, tree=node("root", 20))
 
-    table = table_of(tmp_path)
-    assert table.balance[0] is not None
-    assert 0.0 < table.balance[0] < 1.0
-    assert table.sharp_white[0] is None
-    assert table.sharp_black[0] is None
-    assert table.sharp_total[0] is None
-    assert table.playability[0] == 0.0
+    table, _ = table_of(tmp_path)
+    assert table.cp == [20]
+    assert table.sw == [None]
+    assert table.sb == [None]
+    scores = row_scores(table.cp[0], table.mate[0], None, None, score_definition())
+    assert scores.balance is not None
+    assert 0.0 < scores.balance < 1.0
+    assert scores.sharp_total is None
+    assert scores.playability == 0.0
+
+
+def test_row_scores_from_rounded_sharpness() -> None:
+    definition = score_definition()
+    assert row_scores(0, None, 0, 0, definition).sharp_total == 0.0
+    assert row_scores(0, None, 0, 0, definition).playability == 1.0
+    assert row_scores(0, None, 100, 0, definition).sharp_total == 1.0
+    assert row_scores(0, None, 100, 0, definition).playability == 0.0
+    assert row_scores(0, None, 50, 50, definition).sharp_total == pytest.approx(0.5)
+    assert row_scores(0, None, 50, None, definition).sharp_total is None
+    assert row_scores(None, None, 50, 50, definition).playability is None
+    assert row_scores(None, 3, 0, 0, definition).playability == 0.0
+
+
+def test_first_page_is_the_top_rows_of_the_default_sort(tmp_path: Path) -> None:
+    analysis_dir, out_dir = tmp_path / "analysis", tmp_path / "out"
+    ids = list(range(200, 200 + FIRST_PAGE_SIZE + 5))
+    for dfrc_id in reversed(ids):
+        write(analysis_dir, "a", dfrc_id)
+
+    export(analysis_dir, out_dir)
+    full = msgspec.json.decode((out_dir / "positions.json").read_bytes(), type=PositionTable)
+    first = msgspec.json.decode((out_dir / "first-page.json").read_bytes(), type=PositionTable)
+    assert full.id == ids
+    assert first.id == ids[:FIRST_PAGE_SIZE]
+    for name in full.__struct_fields__:
+        assert getattr(first, name) == getattr(full, name)[:FIRST_PAGE_SIZE]
 
 
 def test_empty_directory_gives_valid_empty_files(tmp_path: Path) -> None:
@@ -168,32 +201,38 @@ def test_empty_directory_gives_valid_empty_files(tmp_path: Path) -> None:
 
     meta = export(analysis_dir, out_dir)
     assert meta.n_positions == 0
-    table = msgspec.json.decode(
-        (out_dir / "positions.json").read_bytes(), type=PositionTable
-    )
-    assert table.dfrc_id == []
-    assert table.fen == []
+    for name in ("positions.json", "first-page.json"):
+        table = msgspec.json.decode((out_dir / name).read_bytes(), type=PositionTable)
+        assert table.id == []
+        assert table.run == []
     decoded = msgspec.json.decode((out_dir / "meta.json").read_bytes(), type=ExportMeta)
     assert decoded.n_positions == 0
     assert decoded.configs == {}
+    assert decoded.runs == []
     assert decoded.symmetry == {"mirrored": 0, "flipped": 0, "asymmetric": 0}
 
 
-def test_export_writes_counts_and_score_definition(tmp_path: Path) -> None:
+def test_export_writes_slim_columns_counts_and_score_definition(tmp_path: Path) -> None:
     analysis_dir, out_dir = tmp_path / "analysis", tmp_path / "out"
     write(analysis_dir, "a", 518, "S2")
     write(analysis_dir, "a", 498255, "XS")
-    write(analysis_dir, "a", 40279, "XS")
+    write(analysis_dir, "a", 40279, "XS", tree=node("root", 20))
 
     export(analysis_dir, out_dir)
-    table = msgspec.json.decode(
-        (out_dir / "positions.json").read_bytes(), type=PositionTable
-    )
+    raw = msgspec.json.decode((out_dir / "positions.json").read_bytes())
+    assert set(raw) == COLUMNS
+    assert raw["id"] == [518, 40279, 498255]
+    assert raw["sw"][1] is None
+    assert all(isinstance(points, int) for points in (raw["sw"][0], raw["sb"][0]))
+
+    table = msgspec.json.decode((out_dir / "positions.json").read_bytes(), type=PositionTable)
     meta = msgspec.json.decode((out_dir / "meta.json").read_bytes(), type=ExportMeta)
-    assert table.dfrc_id == [518, 40279, 498255]
-    assert meta == build_meta(table, meta.generated_at)
+    expected_table, runs = table_of(analysis_dir)
+    assert table == expected_table
+    assert meta == build_meta(table, runs, meta.generated_at)
     assert meta.n_positions == 3
     assert meta.configs == {"S2": 1, "XS": 2}
+    assert [(r.name, r.config) for r in meta.runs] == [("a", "S2"), ("a", "XS")]
     assert meta.symmetry == {"mirrored": 1, "flipped": 1, "asymmetric": 1}
     assert meta.score.variant == "line_traps"
     assert meta.score.params["k"] == 5
@@ -212,6 +251,20 @@ def test_sibling_fixture_lists_members_with_operation_codes(tmp_path: Path) -> N
     write_sibling_fixture(path, [518, 498255])
     decoded = msgspec.json.decode(path.read_bytes(), type=list[SiblingFixture])
     assert [f.dfrc_id for f in decoded] == [518, 498255]
+
+
+def test_score_fixture_round_trips_with_known_and_missing_values(tmp_path: Path) -> None:
+    path = tmp_path / "scores.json"
+    write_score_fixture(path)
+
+    decoded = msgspec.json.decode(path.read_bytes(), type=ScoreFixture)
+    assert decoded == score_fixture()
+    assert decoded.score == score_definition()
+    cases = {(c.cp, c.mate, c.sw, c.sb): c for c in decoded.cases}
+    assert cases[(0, None, 0, 0)].playability == 1.0
+    assert cases[(0, None, None, None)].playability == 0.0
+    assert cases[(None, None, 50, 50)].playability is None
+    assert cases[(None, 3, 50, 50)].balance == 0.0
 
 
 def test_balance_is_quadratic_in_the_root_eval() -> None:

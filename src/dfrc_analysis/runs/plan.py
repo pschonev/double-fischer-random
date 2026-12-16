@@ -40,6 +40,14 @@ def plan_chunks(ids: Sequence[int], size: int) -> list[list[int]]:
     return [list(ids[i : i + size]) for i in range(0, len(ids), size)]
 
 
+def chunk_slice(ids: Sequence[int], size: int, chunk: int) -> list[int]:
+    """The ids of chunk number `chunk` (0-based); raise ValueError if there is no such chunk."""
+    chunks = plan_chunks(ids, size)
+    if not 0 <= chunk < len(chunks):
+        raise ValueError(f"chunk {chunk} does not exist; there are {len(chunks)}")
+    return chunks[chunk]
+
+
 def pending_ids(ids: Sequence[int], done: AbstractSet[int]) -> list[int]:
     """Ids without a result yet, in processing order."""
     return [i for i in ids if i not in done]

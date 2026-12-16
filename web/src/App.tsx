@@ -5,7 +5,7 @@ import { GlossaryModal } from "./components/GlossaryModal";
 import { PositionDetail } from "./components/PositionDetail";
 import { PositionsTable } from "./components/PositionsTable";
 import { ThemeToggle } from "./components/ThemeToggle";
-import { loadDataset } from "./data";
+import { loadFirstPage, loadFullTable } from "./data";
 import { applyFilters, hasFilters } from "./filters";
 import { formatDateTime } from "./format";
 import type { Dataset } from "./types";
@@ -14,13 +14,24 @@ import { type UpdateView, useViewState } from "./utils/useViewState";
 
 type Loaded = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: Dataset };
 
+/** First page and meta first, then the full table in the background. */
 function useDataset(): Loaded {
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   useEffect(() => {
-    loadDataset().then(
-      (data) => setLoaded({ state: "ready", data }),
-      (error: unknown) => setLoaded({ state: "error", message: String(error) }),
-    );
+    let cancelled = false;
+    const fail = (error: unknown) => {
+      if (!cancelled) setLoaded({ state: "error", message: String(error) });
+    };
+    loadFirstPage().then((first) => {
+      if (cancelled) return;
+      setLoaded({ state: "ready", data: first });
+      loadFullTable(first.meta).then((full) => {
+        if (!cancelled) setLoaded({ state: "ready", data: full });
+      }, fail);
+    }, fail);
+    return () => {
+      cancelled = true;
+    };
   }, []);
   return loaded;
 }
@@ -36,7 +47,9 @@ interface ExplorerProps {
 }
 
 function Explorer({ data, view, update }: ExplorerProps) {
-  const filtered = useMemo(() => applyFilters(data.rows, view), [data.rows, view]);
+  const pending = !data.complete;
+  // The first page is the default view; sort, filters and search apply once the full table is there.
+  const filtered = useMemo(() => (pending ? data.rows : applyFilters(data.rows, view)), [pending, data.rows, view]);
   const configs = useMemo(() => Object.keys(data.meta.configs), [data.meta.configs]);
   const selectedId = view.id ?? STANDARD_ID;
   const select = (id: number) => update({ id }, true);
@@ -51,7 +64,8 @@ function Explorer({ data, view, update }: ExplorerProps) {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,4fr)_minmax(0,3fr)] 2xl:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
       <PositionsTable
         rows={filtered}
-        total={data.rows.length}
+        total={data.meta.n_positions}
+        pending={pending}
         view={view}
         update={update}
         configs={configs}
@@ -59,7 +73,7 @@ function Explorer({ data, view, update }: ExplorerProps) {
         onSelect={select}
       />
       <aside className="order-first min-w-0 lg:order-last lg:self-start lg:top-3 lg:[@media(min-height:900px)]:sticky">
-        <PositionDetail id={selectedId} byId={data.byId} onSelect={select} />
+        <PositionDetail id={selectedId} byId={data.byId} complete={data.complete} onSelect={select} />
       </aside>
     </div>
   );

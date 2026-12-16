@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 
 import msgspec
@@ -8,6 +9,11 @@ from dfrc_analysis.positions.positions import chess960_to_dfrc_uid
 ANALYSIS_DIR = Path("analysis")
 RESULTS_DIR = Path("results")
 RUNS_DIR = Path("runs")
+
+
+def utc_now() -> str:
+    """Current UTC time, ISO 8601 to the second."""
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 class ParamsHeader(msgspec.Struct):

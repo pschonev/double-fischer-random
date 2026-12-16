@@ -2,7 +2,8 @@ import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatDate, formatEval, formatScore } from "../format";
 import { lichessAnalysisUrl } from "../lichess";
-import { chess960Setup, dfrcToChess960, startFen, symmetryType } from "../siblings";
+import { fenOfIds } from "../setups";
+import { dfrcToChess960, symmetryType } from "../siblings";
 import type { Position } from "../types";
 import { useTheme } from "../utils/ThemeProvider";
 import { STANDARD_ID, StandardMark, SymmetryBadge } from "./Badges";
@@ -12,6 +13,8 @@ import { SiblingList } from "./SiblingList";
 interface PositionDetailProps {
   id: number;
   byId: Map<number, Position>;
+  /** False while only the first page is loaded: a missing id may still arrive. */
+  complete: boolean;
   onSelect: (id: number) => void;
 }
 
@@ -25,7 +28,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Scores({ p }: { p: Position }) {
-  const meta = [p.run || null, p.config, p.engine, formatDate(p.analysedAt), p.nResults > 1 ? `${p.nResults} results` : null];
+  const meta = [p.run.name || null, p.run.config, p.run.engine, formatDate(p.run.analysed_to)];
   return (
     <div className="space-y-1">
       <dl className="grid grid-cols-2 gap-x-4 text-xs">
@@ -44,11 +47,11 @@ function Scores({ p }: { p: Position }) {
   );
 }
 
-export function PositionDetail({ id, byId, onSelect }: PositionDetailProps) {
+export function PositionDetail({ id, byId, complete, onSelect }: PositionDetailProps) {
   const analysed = byId.get(id);
   const { mode } = useTheme();
   const [whiteId, blackId] = dfrcToChess960(id);
-  const fen = analysed?.fen ?? startFen(chess960Setup(whiteId), chess960Setup(blackId));
+  const fen = fenOfIds(whiteId, blackId);
 
   return (
     <section aria-label={`Position ${id}`} className="space-y-2.5 rounded-lg border border-slate-800 bg-slate-900 p-3">
@@ -74,10 +77,12 @@ export function PositionDetail({ id, byId, onSelect }: PositionDetailProps) {
       {analysed ? (
         <Scores p={analysed} />
       ) : (
-        <p className="text-xs text-slate-400">This position has not been analysed yet.</p>
+        <p className="text-xs text-slate-400">
+          {complete ? "This position has not been analysed yet." : "Loading all positions…"}
+        </p>
       )}
 
-      <SiblingList currentId={id} byId={byId} onSelect={onSelect} />
+      <SiblingList currentId={id} byId={byId} complete={complete} onSelect={onSelect} />
     </section>
   );
 }

@@ -5,10 +5,12 @@ import type { Position } from "../types";
 interface SiblingListProps {
   currentId: number;
   byId: Map<number, Position>;
+  /** False while only the first page is loaded: scores of other siblings are not known yet. */
+  complete: boolean;
   onSelect: (id: number) => void;
 }
 
-export function SiblingList({ currentId, byId, onSelect }: SiblingListProps) {
+export function SiblingList({ currentId, byId, complete, onSelect }: SiblingListProps) {
   const group = siblingGroupOf(currentId);
   return (
     <section aria-label="Siblings" className="space-y-1.5">
@@ -34,7 +36,7 @@ export function SiblingList({ currentId, byId, onSelect }: SiblingListProps) {
               >
                 <span className="block font-mono text-slate-300">{code}</span>
                 <span className="block font-semibold text-slate-100 tabular-nums">{id}</span>
-                <span className="block text-slate-400 tabular-nums">{analysed ? formatScore(analysed.playability) : "—"}</span>
+                <span className="block text-slate-400 tabular-nums">{analysed ? formatScore(analysed.playability) : complete ? "—" : "…"}</span>
               </button>
             </li>
           );

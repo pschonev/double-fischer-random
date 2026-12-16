@@ -1,4 +1,5 @@
 import { COLUMNS, type ColumnId, type ColumnSpec } from "./columns";
+import { setupOf } from "./setups";
 import type { Position } from "./types";
 import type { ColumnFilters, ViewState } from "./utils/urlState";
 
@@ -57,7 +58,7 @@ function matchesSearch(p: Position, query: string): boolean {
   if (text === "") return true;
   const pair = PAIR.exec(text);
   if (pair) return matchesPair(p, pair[1], pair[2]);
-  return String(p.id).includes(text) || p.white.includes(text) || p.black.includes(text);
+  return String(p.id).includes(text) || setupOf(p.whiteId).includes(text) || setupOf(p.blackId).includes(text);
 }
 
 export function applyFilters(rows: Position[], view: ViewState): Position[] {

@@ -1,36 +1,23 @@
 import type { OperationCode, Symmetry } from "./siblings";
 
-/** positions.json: one array per column, all of the same length (see src/dfrc_analysis/web/export.py). */
+/**
+ * positions.json and first-page.json: one array per column, all of the same length
+ * (see src/dfrc_analysis/web/export.py). `sw` and `sb` are sharpness in whole hundredths, `run` indexes `Meta.runs`.
+ */
 export interface PositionColumns {
-  dfrc_id: number[];
-  white_id: number[];
-  black_id: number[];
-  white: string[];
-  black: string[];
-  symmetry: Symmetry[];
-  group_id: number[];
-  op_code: OperationCode[];
-  root_cp: (number | null)[];
-  root_mate: (number | null)[];
-  balance: (number | null)[];
-  sharp_white: (number | null)[];
-  sharp_black: (number | null)[];
-  sharp_total: (number | null)[];
-  playability: (number | null)[];
-  run: string[];
-  config: string[];
-  engine: (string | null)[];
-  analysed_at: (string | null)[];
-  n_results: number[];
-  fen: string[];
+  id: number[];
+  cp: (number | null)[];
+  mate: (number | null)[];
+  sw: (number | null)[];
+  sb: (number | null)[];
+  run: number[];
 }
 
+/** A row of the explorer: the stored values plus everything derived from them in the browser. */
 export interface Position {
   id: number;
   whiteId: number;
   blackId: number;
-  white: string;
-  black: string;
   symmetry: Symmetry;
   groupId: number;
   opCode: OperationCode;
@@ -43,12 +30,7 @@ export interface Position {
   sharpBlack: number | null;
   sharpTotal: number | null;
   playability: number | null;
-  run: string;
-  config: string;
-  engine: string | null;
-  analysedAt: string | null;
-  nResults: number;
-  fen: string;
+  run: RunInfo;
 }
 
 export interface ScoreDefinition {
@@ -60,11 +42,20 @@ export interface ScoreDefinition {
   forgiveness_shape: string;
 }
 
+export interface RunInfo {
+  name: string;
+  config: string;
+  engine: string | null;
+  analysed_from: string | null;
+  analysed_to: string | null;
+}
+
 export interface Meta {
   generated_at: string;
   n_positions: number;
   configs: Record<string, number>;
   symmetry: Record<string, number>;
+  runs: RunInfo[];
   score: ScoreDefinition;
 }
 
@@ -72,4 +63,6 @@ export interface Dataset {
   rows: Position[];
   byId: Map<number, Position>;
   meta: Meta;
+  /** False while only the first page is loaded. */
+  complete: boolean;
 }

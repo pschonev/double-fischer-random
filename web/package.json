@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite",
     "test:siblings": "node --experimental-strip-types scripts/check-siblings.ts",
+    "test:scores": "node --experimental-strip-types scripts/check-scores.ts",
     "test:candidates": "node --experimental-strip-types scripts/check-candidates.ts",
-    "build": "npm run test:siblings && npm run test:candidates && tsc -b && vite build",
+    "build": "npm run test:siblings && npm run test:scores && npm run test:candidates && tsc -b && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

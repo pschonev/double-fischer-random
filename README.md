@@ -26,6 +26,28 @@ poe run-create s2-random --config S2 --sample 300 --seed 3 --strategy random --m
 - `--siblings` / `--no-siblings`: `--sample` counts sibling groups (8 positions, 4 for mirrored/flipped)
 - `--candidates N` (default 20000): random candidate pool for `diverse`
 
+## Running a remote worker
+
+Step-by-step guide for non-developers (own computer with or without Docker, Oracle Cloud, Google Cloud, Hetzner): [docs/worker-guide.md](docs/worker-guide.md).
+
+A worker claims one chunk of a run (slice `n` of the manifest's ids, `chunk_size` positions), analyses it, packs it into `results/<run>.chunk-NNNN.{nodes,pv,positions}.parquet`, opens a pull request and repeats until no chunk is open. A validation Action checks and squash-merges the PR. Design: [docs/roadmap.md](docs/roadmap.md#remote-analysis-workers).
+
+Token: a fine-grained personal access token for this repository only, with `Contents: read and write` and `Pull requests: read and write`, and a short expiry. Nothing else is needed.
+
+```sh
+docker run --rm -e GITHUB_TOKEN=... -e REPO=<owner>/double-fischer-random -e RUN=s2-small-all \
+    -e THREADS=8 -e HASH_MB=2048 ghcr.io/<owner>/dfrc-worker
+```
+
+- `RUN` and `GITHUB_TOKEN` are required; `REPO` defaults to this repository when the image was built by the workflow. `THREADS` defaults to all cores. The manifest is read from `main` on GitHub, so a new run needs no new image. The image must be public (GHCR package visibility) to be pulled without login.
+- Restarting is safe. A crashed worker's claim is deleted by the hourly cleanup Action after it stops sending heartbeats (60 minutes by default).
+- The image is built for linux/amd64 and linux/arm64 and pins the matching Stockfish 19 build per platform (sha256 in the `Dockerfile`).
+- Without Docker: `GITHUB_TOKEN=... REPO=<owner>/<repo> poe run-work s2-small-all --threads 8` (Stockfish on PATH).
+- Without GitHub: `poe run-work s2-small-all --local DIR` reads `runs/<run>.toml`, keeps claims under `DIR/claims/` and copies finished chunks to `DIR/results/` (several workers can share `DIR`).
+- `poe run-status <run>` also lists claimed chunks when `GITHUB_TOKEN` and `REPO` are set.
+
+Repository setup: protect `main` with a branch protection rule that requires a pull request and the `validate` status check, so a leaked worker token cannot push to `main` directly (the merge job uses the workflow's own token). Allow squash merging in the repository settings. Merges made with the workflow token do not trigger other workflows (for example the web deploy); run them manually if needed.
+
 ## Explorer
 
 A static page lists every analysed position with filters, scores, an embedded Lichess board and the sibling group. See [web/README.md](web/README.md).

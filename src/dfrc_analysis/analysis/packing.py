@@ -1,6 +1,7 @@
-"""Lossless, immutable Parquet packing of analysis results: one part per pack of a run."""
+"""Lossless, immutable Parquet packing of analysis results: one part per pack of a run, or one chunk per worker chunk."""
 
-from collections.abc import Iterator, Mapping
+import re
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -16,11 +17,16 @@ from dfrc_analysis.analysis.results import (
     PositionNode,
 )
 
-PART_MARKER = ".part-"
 POSITIONS_SUFFIX = ".positions.parquet"
 TMP_SUFFIX = ".tmp"
 ZSTD_LEVEL = 19
+PART_NAME = re.compile(
+    rf"(?P<run>.+)\.(?P<kind>part|chunk)-(?P<number>\d+){re.escape(POSITIONS_SUFFIX)}",
+)
+CHUNK_DIGITS = 4
+NUMBER_WIDTHS = {"part": 2, "chunk": CHUNK_DIGITS}
 
+PartKind = Literal["part", "chunk"]
 PvOwner = Literal["own", "parent"]
 NodeRow = tuple[
     int,  # dfrc_id
@@ -69,13 +75,14 @@ POSITIONS_SCHEMA = {
 
 @dataclass(frozen=True)
 class Part:
-    """The three files of one part of a run."""
+    """The three files of one part (or worker chunk) of a run."""
 
     run: str
     number: int
     nodes: Path
     pv: Path
     positions: Path
+    kind: PartKind = "part"
 
     def files(self) -> tuple[Path, Path, Path]:
         return self.nodes, self.pv, self.positions
@@ -100,34 +107,71 @@ class PackedResult:
     file_name: str
 
 
-def part_files(out_dir: Path, run: str, number: int, suffix: str = "") -> Part:
-    """Paths of part `number` of `run`; `suffix` is appended to every file name."""
-    stem = f"{run}{PART_MARKER}{number:02d}"
+def part_files(
+    out_dir: Path,
+    run: str,
+    number: int,
+    suffix: str = "",
+    kind: PartKind = "part",
+) -> Part:
+    """Paths of part (or chunk) `number` of `run`; `suffix` is appended to every file name."""
+    stem = f"{run}.{kind}-{number:0{NUMBER_WIDTHS[kind]}d}"
     return Part(
         run,
         number,
         out_dir / f"{stem}.nodes.parquet{suffix}",
         out_dir / f"{stem}.pv.parquet{suffix}",
         out_dir / f"{stem}{POSITIONS_SUFFIX}{suffix}",
+        kind,
     )
 
 
+def chunk_label(chunk: int) -> str:
+    """Zero-padded chunk number as used in chunk file, claim and branch names."""
+    return f"{chunk:0{CHUNK_DIGITS}d}"
+
+
+def part_of_name(file_name: str) -> tuple[str, PartKind, int] | None:
+    """(run, kind, number) of a `<run>.part-NN.positions.parquet` or `<run>.chunk-NNNN.positions.parquet` name."""
+    match = PART_NAME.fullmatch(file_name)
+    if match is None:
+        return None
+    kind: PartKind = "chunk" if match["kind"] == "chunk" else "part"
+    return match["run"], kind, int(match["number"])
+
+
+def chunk_numbers(file_names: Iterable[str], run: str) -> set[int]:
+    """Chunk numbers of `run` that have a chunk positions file among `file_names`."""
+    numbers: set[int] = set()
+    for name in file_names:
+        found = part_of_name(name)
+        if found is not None and found[:2] == (run, "chunk"):
+            numbers.add(found[2])
+    return numbers
+
+
 def find_parts(out_dir: Path, run: str | None = None) -> list[Part]:
-    """Existing parts in `out_dir` (a part exists once its positions file does), optionally of one run."""
+    """Existing parts and chunks in `out_dir` (one exists once its positions file does), optionally of one run."""
     parts = []
-    for path in out_dir.glob(f"*{PART_MARKER}*{POSITIONS_SUFFIX}"):
-        name = path.name.removesuffix(POSITIONS_SUFFIX)
-        part_run, _, number = name.rpartition(PART_MARKER)
-        if run is None or part_run == run:
-            parts.append(part_files(out_dir, part_run, int(number)))
-    return sorted(parts, key=lambda p: (p.run, p.number))
+    for path in out_dir.glob(f"*{POSITIONS_SUFFIX}"):
+        found = part_of_name(path.name)
+        if found is None or (run is not None and found[0] != run):
+            continue
+        part_run, kind, number = found
+        parts.append(part_files(out_dir, part_run, number, kind=kind))
+    return sorted(parts, key=lambda p: (p.run, p.kind, p.number))
+
+
+def part_ids(part: Part) -> list[int]:
+    """DFRC ids of the positions file of one part, in file order."""
+    return pl.read_parquet(part.positions, columns=["dfrc_id"])["dfrc_id"].to_list()
 
 
 def packed_ids(out_dir: Path, run: str | None = None) -> set[int]:
-    """DFRC ids stored in the parts of `run` (all runs when None)."""
+    """DFRC ids stored in the parts and chunks of `run` (all runs when None)."""
     ids: set[int] = set()
     for part in find_parts(out_dir, run):
-        ids.update(pl.read_parquet(part.positions, columns=["dfrc_id"])["dfrc_id"])
+        ids.update(part_ids(part))
     return ids
 
 
@@ -294,7 +338,7 @@ def pack_run(run_dir: Path, out_dir: Path) -> PackResult:
     if not run_dir.is_dir():
         raise FileNotFoundError(run_dir)
     run = run_dir.name
-    parts = find_parts(out_dir, run)
+    parts = [p for p in find_parts(out_dir, run) if p.kind == "part"]
     done = packed_ids(out_dir, run)
     sources = {i: p for i, p in _sources(run_dir).items() if i not in done}
     if not sources:
@@ -302,24 +346,43 @@ def pack_run(run_dir: Path, out_dir: Path) -> PackResult:
     originals = {dfrc_id: _decode(path) for dfrc_id, path in sources.items()}
     number = max((p.number for p in parts), default=0) + 1
     final = part_files(out_dir, run, number)
+    _write_verified(final, originals)
+    return PackResult(run, final, tuple(originals))
+
+
+def pack_chunk(run_dir: Path, out_dir: Path, chunk: int, ids: Sequence[int]) -> Part:
+    """Pack the result JSONs of exactly `ids` into the immutable chunk files `<run>.chunk-NNNN.*`."""
+    final = part_files(out_dir, run_dir.name, chunk, kind="chunk")
+    originals = {i: _decode(run_dir / f"{i}.json") for i in ids}
+    _write_verified(final, originals)
+    return final
+
+
+def _write_verified(final: Part, originals: Mapping[int, AnalysisData]) -> None:
+    """Write `final` via temporary files, only keeping it if a round trip reproduces `originals`; never overwrites."""
     for path in final.files():
         if path.exists():
             raise FileExistsError(path)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    tmp = part_files(out_dir, run, number, TMP_SUFFIX)
+    final.nodes.parent.mkdir(parents=True, exist_ok=True)
+    tmp = part_files(
+        final.nodes.parent,
+        final.run,
+        final.number,
+        TMP_SUFFIX,
+        final.kind,
+    )
     try:
         _write_part(tmp, originals)
         mismatched = _mismatches(originals, read_part(tmp))
         if mismatched:
             raise ValueError(
-                f"{run}: packed data differs from the JSON for ids {mismatched}",
+                f"{final.run}: packed data differs from the JSON for ids {mismatched}",
             )
         for tmp_path, final_path in zip(tmp.files(), final.files(), strict=True):
             tmp_path.rename(final_path)
     finally:
         for path in tmp.files():
             path.unlink(missing_ok=True)
-    return PackResult(run, final, tuple(originals))
 
 
 def delete_packed_json(run_dir: Path, out_dir: Path) -> list[Path]:

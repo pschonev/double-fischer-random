@@ -167,7 +167,12 @@ export function startFen(white: string, black: string): string {
 
 /** First code in OPERATION_CODES that reaches this position from its group id. */
 export function operationCode(dfrcId: number): OperationCode {
-  const found = siblingGroupOf(dfrcId).codes.find(([, id]) => id === dfrcId);
+  return operationCodeIn(siblingGroupOf(dfrcId), dfrcId);
+}
+
+/** `operationCode` for a group already computed (loading all rows computes each group once). */
+export function operationCodeIn(group: SiblingGroup, dfrcId: number): OperationCode {
+  const found = group.codes.find(([, id]) => id === dfrcId);
   if (!found) throw new Error(`position ${dfrcId} is not in its own group`);
   return found[0];
 }

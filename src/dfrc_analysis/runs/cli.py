@@ -1,18 +1,20 @@
 import asyncio
 import logging
 import os
+import socket
 import subprocess
 import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
 
 import chess.engine
 import uvloop
 from cyclopts import App, Parameter
+from niquests.exceptions import RequestException
 from tqdm import tqdm
 from tqdm.contrib.logging import logging_redirect_tqdm
 
@@ -29,7 +31,12 @@ from dfrc_analysis.runs.execute import (
     SavedPosition,
     analyse_run,
 )
-from dfrc_analysis.runs.layout import ANALYSIS_DIR, RESULTS_DIR, RUNS_DIR
+from dfrc_analysis.runs.github import (
+    cleanup_stale_claims,
+    github_store_from_env,
+    optional_github_store,
+)
+from dfrc_analysis.runs.layout import ANALYSIS_DIR, RESULTS_DIR, RUNS_DIR, utc_now
 from dfrc_analysis.runs.manifest import (
     DEFAULT_CHUNK_SIZE,
     RunManifest,
@@ -43,10 +50,15 @@ from dfrc_analysis.runs.sampling import (
     parse_mix,
 )
 from dfrc_analysis.runs.status import (
+    format_claims,
     format_status,
     format_type_counts,
     run_status,
 )
+from dfrc_analysis.runs.store import LocalStore, WorkStore
+from dfrc_analysis.runs.validate import parse_change, validate_pr
+from dfrc_analysis.runs.work import Worker
+from dfrc_analysis.runs.work import work as work_chunks
 
 logger = logging.getLogger(__name__)
 
@@ -55,11 +67,6 @@ RESERVED_CPUS = 2
 SHOWN_IDS = 8
 
 app = App(name="runs", help="Create, resume and inspect analysis runs.")
-
-
-def utc_now() -> str:
-    """Current UTC time, ISO 8601 to the second."""
-    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def format_eval(evaluation: PositionAnalysis) -> str:
@@ -260,6 +267,15 @@ def status(name: str) -> None:
     sys.stdout.write(
         format_status(run_status(manifest, ANALYSIS_DIR / name, RESULTS_DIR)),
     )
+    store = optional_github_store()
+    if store is None:
+        return
+    try:
+        claims = store.list_claims(name)
+    except RequestException:
+        logger.warning("Could not read the claims from GitHub", exc_info=True)
+        return
+    sys.stdout.write(format_claims(claims, datetime.now(UTC)))
 
 
 def pack_one(run_dir: Path, results_dir: Path, *, delete_json: bool) -> None:
@@ -307,5 +323,81 @@ def pack(
         pack_one(run_dir, results_dir, delete_json=delete_json)
 
 
-for command in (create, start, status, pack):
+async def run_worker(
+    store: WorkStore,
+    run: str,
+    settings: RunSettings,
+    engine_path: str,
+) -> list[int]:
+    """Open the engines once and work chunks of `run` until none is open."""
+    manifest = store.manifest(run)
+    evaluator = await open_evaluator(
+        settings.mode,
+        engine_path,
+        settings.threads,
+        settings.hash_size,
+    )
+    worker_id = f"{socket.gethostname().replace(' ', '-')}-{os.getpid()}"
+    try:
+        return await work_chunks(
+            Worker(
+                manifest,
+                load_config(manifest.config_id),
+                store,
+                evaluator,
+                settings,
+                worker_id,
+            ),
+        )
+    finally:
+        await close_quietly(evaluator)
+
+
+def work(
+    name: str,
+    *,
+    threads: int | None = None,
+    hash_mb: Annotated[int, Parameter(name="--hash")] = DEFAULT_HASH_MB,
+    engine: str = "stockfish",
+    local: Path | None = None,
+) -> None:
+    """Analyse open chunks of a run until none is left; hand results in via GitHub (env GITHUB_TOKEN, REPO) or, with --local, into DIR/results."""
+    store = LocalStore(local) if local else github_store_from_env()
+    settings = RunSettings("batch", threads or os.process_cpu_count() or 1, hash_mb)
+    logger.info(
+        "Worker for %s: %d threads, %d MB hash",
+        name,
+        settings.threads,
+        settings.hash_size,
+    )
+    asyncio.run(
+        run_worker(store, name, settings, engine),
+        loop_factory=uvloop.new_event_loop,
+    )
+
+
+def validate_results(
+    *changes: str,
+    base: Path = Path(),
+    pr: Path = Path(),
+    branch: str | None = None,
+) -> None:
+    """Check a result PR given as `STATUS:path` changes (git diff --name-status, tab replaced by ':').
+
+    --base is a trusted checkout of main, --pr the checkout with the PR's files.
+    """
+    validate_pr([parse_change(c) for c in changes], base, pr, branch)
+    logger.info("Result PR is valid")
+
+
+def cleanup_claims(*, max_age_minutes: int) -> None:
+    """Delete claims without a heartbeat for --max-age-minutes, unless their chunk has an open result PR."""
+    deleted = cleanup_stale_claims(
+        github_store_from_env(),
+        timedelta(minutes=max_age_minutes),
+    )
+    logger.info("Deleted %d stale claims", len(deleted))
+
+
+for command in (create, start, status, pack, work, validate_results, cleanup_claims):
     app.command(command)

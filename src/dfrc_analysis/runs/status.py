@@ -1,7 +1,9 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 
-from dfrc_analysis.analysis.packing import read_run
+from dfrc_analysis.analysis.packing import chunk_label, read_run
 from dfrc_analysis.positions.siblings import (
     SYMMETRY_TYPES,
     SymmetryType,
@@ -9,10 +11,12 @@ from dfrc_analysis.positions.siblings import (
 )
 from dfrc_analysis.runs.manifest import RunManifest
 from dfrc_analysis.runs.plan import done_ids
+from dfrc_analysis.runs.store import Claim
 from dfrc_analysis.sharpness.criteria import default_scorers, score
 from dfrc_analysis.web.loader import load_tree, tree_from_data
 
 TOP_COUNT = 5
+SECONDS_PER_MINUTE = 60
 SHARPNESS_SCORER = "line_traps"
 
 
@@ -89,6 +93,20 @@ def run_status(
 def format_type_counts(counts: dict[SymmetryType, int]) -> str:
     """Counts per symmetry type as one line."""
     return "  ".join(f"{kind} {counts[kind]}" for kind in SYMMETRY_TYPES)
+
+
+def format_claims(claims: Sequence[Claim], now: datetime) -> str:
+    """One line per claimed chunk with its worker and the time since the last heartbeat."""
+    lines = [f"claimed chunks: {len(claims)}"]
+    lines.extend(
+        f"  chunk {chunk_label(c.chunk)}  {c.worker}  last heartbeat {_minutes(now - c.heartbeat)} min ago"
+        for c in sorted(claims, key=lambda c: c.chunk)
+    )
+    return "\n".join(lines) + "\n"
+
+
+def _minutes(age: timedelta) -> int:
+    return int(age.total_seconds() // SECONDS_PER_MINUTE)
 
 
 def format_status(status: RunStatus) -> str:

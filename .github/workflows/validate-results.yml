@@ -1,0 +1,54 @@
+name: Validate and merge result PRs
+
+# Runs the validator from main's code (a trusted checkout); the PR's files are only read as data.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: startsWith(github.head_ref, 'results/') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --no-dev
+        working-directory: base
+      - name: Validate changed files
+        working-directory: base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          mapfile -t changes < <(git -C ../pr diff --name-status --no-renames "$BASE_SHA" "$HEAD_SHA" | tr '\t' ':')
+          uv run --no-dev python -m dfrc_analysis.runs validate-results "${changes[@]}" --base . --pr ../pr --branch "$BRANCH"
+
+  merge:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.head_ref }}
+    steps:
+      - name: Squash-merge and delete the branch
+        run: gh pr merge "${{ github.event.pull_request.number }}" --squash --delete-branch
+      - name: Delete the claim
+        run: |
+          claim="claims/${BRANCH#results/}"
+          gh api -X DELETE "repos/$GH_REPO/git/refs/$claim" || echo "no claim $claim"

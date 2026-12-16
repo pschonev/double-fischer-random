@@ -1,3 +1,5 @@
+import { rowScores, SHARP_SCALE } from "./scores";
+import { dfrcToChess960, operationCodeIn, siblingGroupOf, symmetryType } from "./siblings";
 import type { Dataset, Meta, Position, PositionColumns } from "./types";
 
 const MATE_PAWNS = 100;
@@ -7,31 +9,39 @@ function evalPawns(cp: number | null, mate: number | null): number | null {
   return cp === null ? null : cp / 100;
 }
 
-export function columnsToRows(c: PositionColumns): Position[] {
-  return c.dfrc_id.map((id, i) => ({
-    id,
-    whiteId: c.white_id[i],
-    blackId: c.black_id[i],
-    white: c.white[i],
-    black: c.black[i],
-    symmetry: c.symmetry[i],
-    groupId: c.group_id[i],
-    opCode: c.op_code[i],
-    rootCp: c.root_cp[i],
-    rootMate: c.root_mate[i],
-    evalPawns: evalPawns(c.root_cp[i], c.root_mate[i]),
-    balance: c.balance[i],
-    sharpWhite: c.sharp_white[i],
-    sharpBlack: c.sharp_black[i],
-    sharpTotal: c.sharp_total[i],
-    playability: c.playability[i],
-    run: c.run[i],
-    config: c.config[i],
-    engine: c.engine[i],
-    analysedAt: c.analysed_at[i],
-    nResults: c.n_results[i],
-    fen: c.fen[i],
-  }));
+function hundredths(value: number | null): number | null {
+  return value === null ? null : value / SHARP_SCALE;
+}
+
+/** Stored columns to rows; everything derivable from the id, the run table and the score definition is computed here. */
+export function columnsToRows(c: PositionColumns, meta: Meta): Position[] {
+  return c.id.map((id, i) => {
+    const [whiteId, blackId] = dfrcToChess960(id);
+    const group = siblingGroupOf(id);
+    const scores = rowScores(c.cp[i], c.mate[i], c.sw[i], c.sb[i], meta.score);
+    return {
+      id,
+      whiteId,
+      blackId,
+      symmetry: symmetryType(id),
+      groupId: group.groupId,
+      opCode: operationCodeIn(group, id),
+      rootCp: c.cp[i],
+      rootMate: c.mate[i],
+      evalPawns: evalPawns(c.cp[i], c.mate[i]),
+      balance: scores.balance,
+      sharpWhite: hundredths(c.sw[i]),
+      sharpBlack: hundredths(c.sb[i]),
+      sharpTotal: scores.sharpTotal,
+      playability: scores.playability,
+      run: meta.runs[c.run[i]],
+    };
+  });
+}
+
+function toDataset(columns: PositionColumns, meta: Meta, complete: boolean): Dataset {
+  const rows = columnsToRows(columns, meta);
+  return { rows, byId: new Map(rows.map((row) => [row.id, row])), meta, complete };
 }
 
 async function fetchJson<T>(path: string): Promise<T> {
@@ -40,11 +50,16 @@ async function fetchJson<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-export async function loadDataset(): Promise<Dataset> {
+/** meta.json and first-page.json (the first rows of the default sort): small, shown immediately. */
+export async function loadFirstPage(): Promise<Dataset> {
   const [columns, meta] = await Promise.all([
-    fetchJson<PositionColumns>("./data/positions.json"),
+    fetchJson<PositionColumns>("./data/first-page.json"),
     fetchJson<Meta>("./data/meta.json"),
   ]);
-  const rows = columnsToRows(columns);
-  return { rows, byId: new Map(rows.map((row) => [row.id, row])), meta };
+  return toDataset(columns, meta, false);
+}
+
+/** positions.json: the full table, fetched after the first page is on screen. */
+export async function loadFullTable(meta: Meta): Promise<Dataset> {
+  return toDataset(await fetchJson<PositionColumns>("./data/positions.json"), meta, true);
 }

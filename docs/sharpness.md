@@ -420,3 +420,30 @@ Should hold for any final definition:
 - Two playable lines at one ply -> clear drop from the one-line value; 50 versus 51 playable lines -> almost the same value.
 - One wide node among four narrow nodes sits between the all-narrow and all-wide cases.
 - Rankings must not depend on k or d beyond the censoring described in section 1.1.
+
+## 10. Validation studies (2026-12-16)
+
+All S2 results come from root search depth 30, multipv 5, Stockfish 19; measured noise so far is about 4 cp median between runs and 6-8 cp between mirrored pairs. Two studies check what that depth and eval can support. Code: `src/dfrc_analysis/studies/`.
+
+Questions:
+
+1. **Is depth 30 enough?** Root eval at depths 20/25/30/35/40 against the deepest available depth: error, best-move agreement, and how often the balance verdict (|cp| <= 25, <= 50) flips.
+2. **Noise.** A second search at depth 30 from a fresh hash gives the repeat noise of the search itself.
+3. **Does the root eval predict self-play score?** White score per id against S2 root cp.
+4. **Does sharpness predict decisive games at weak play?** Decisive rate against max(sw, sb) at 2,000 nodes per move, versus 100,000 nodes per move.
+5. **Draw rates** per id and strength.
+
+Study files (`name`, `note`, `ids`): `studies/depth-1.toml` (50 ids stratified by S2 |root eval|) and `studies/selfplay-1.toml` (30 ids, 100 games per id and strength, Stockfish against itself, fixed nodes per move, 6 random opening plies within 25 cp of the best move, resign/draw adjudication).
+
+Commands (single-thread engines, `--workers` defaults to all cores but two; both resume and finish by writing the report):
+
+```sh
+uv run python -m dfrc_analysis.studies depth depth-1
+uv run python -m dfrc_analysis.studies depth depth-1 --d40 all
+uv run python -m dfrc_analysis.studies selfplay selfplay-1
+uv run python -m dfrc_analysis.studies report <study>
+```
+
+The depth study runs all cheap searches first, then depth 40 (multipv 1) for the ids with |S2 root cp| 18-58 only (`--d40 subset`, the default); `--d40 all` adds the missing ids. The report works with partial depth-40 coverage.
+
+Results go to `studies/results/`: `<study>.jsonl` (append-only raw, resumable), `<study>.parquet` (zstd 19) and `<study>.md` (report with a rule-based Conclusion section).

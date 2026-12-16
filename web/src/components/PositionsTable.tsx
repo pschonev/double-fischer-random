@@ -12,6 +12,7 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { COLUMNS, type ColumnSpec } from "../columns";
+import { hasFilters } from "../filters";
 import type { Position } from "../types";
 import type { ViewState } from "../utils/urlState";
 import type { UpdateView } from "../utils/useViewState";
@@ -60,6 +61,8 @@ function cell(spec: ColumnSpec, p: Position): ReactNode {
 interface PositionsTableProps {
   rows: Position[];
   total: number;
+  /** True while only the first page is loaded: `rows` is shown as is, and sort, filters and paging wait for the full table. */
+  pending: boolean;
   view: ViewState;
   update: UpdateView;
   configs: string[];
@@ -67,9 +70,10 @@ interface PositionsTableProps {
   onSelect: (id: number) => void;
 }
 
-export function PositionsTable({ rows, total, view, update, configs, selectedId, onSelect }: PositionsTableProps) {
+export function PositionsTable({ rows, total, pending, view, update, configs, selectedId, onSelect }: PositionsTableProps) {
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const pageIndex = Math.min(view.page, pageCount - 1);
+  const pageIndex = pending ? 0 : Math.min(view.page, pageCount - 1);
+  const waiting = pending && (view.sort !== null || hasFilters(view) || view.page > 0);
   const columns = COLUMNS.filter((spec) => view.expanded || !spec.extra);
   const table = useTable({
     features,
@@ -78,7 +82,7 @@ export function PositionsTable({ rows, total, view, update, configs, selectedId,
     getRowId: (p) => String(p.id),
     autoResetPageIndex: false,
     state: {
-      sorting: view.sort ? [{ id: view.sort.id, desc: view.sort.desc }] : [],
+      sorting: view.sort && !pending ? [{ id: view.sort.id, desc: view.sort.desc }] : [],
       pagination: { pageIndex, pageSize: PAGE_SIZE },
     },
   });
@@ -142,6 +146,7 @@ export function PositionsTable({ rows, total, view, update, configs, selectedId,
       <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
         <span className="flex items-center gap-3" aria-live="polite">
           {rows.length.toLocaleString()} of {total.toLocaleString()} positions
+          {waiting && <span className="text-accent-400">Loading all positions, your sort, filters and page apply when done…</span>}
         </span>
       <nav aria-label="Pages" className="flex items-center gap-2">
         <button
