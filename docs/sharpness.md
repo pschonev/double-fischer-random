@@ -447,3 +447,31 @@ uv run python -m dfrc_analysis.studies report <study>
 The depth study runs all cheap searches first, then depth 40 (multipv 1) for the ids with |S2 root cp| 18-58 only (`--d40 subset`, the default); `--d40 all` adds the missing ids. The report works with partial depth-40 coverage.
 
 Results go to `studies/results/`: `<study>.jsonl` (append-only raw, resumable), `<study>.parquet` (zstd 19) and `<study>.md` (report with a rule-based Conclusion section).
+
+### 10.1 Depth study results (depth-1, 2026-12-16)
+
+279 searches on 50 ids, single-thread engines (5 searches at 1 GB hash, the rest at 512 MB; hash size changes results less than the noise below). Depth 40 (multipv 1) ran for the 29 ids near the cutoffs. Raw data and the generated report: `studies/results/depth-1.{jsonl,parquet,md}`.
+
+| Comparison (best-move cp, White POV) | median abs diff | p90 | max | mean signed shift | flips at ±25 | flips at ±50 |
+| --- | --- | --- | --- | --- | --- | --- |
+| depth 20 → 35 (n = 50) | 9 | 19 | 33 | +0.6 | 4 | 7 |
+| depth 25 → 35 (n = 50) | 6.5 | 15 | 22 | +1.0 | 5 | 5 |
+| depth 30 → 35 (n = 50) | 5 | 11 | 19 | +1.9 | 5 | 4 |
+| depth 30 → 40 (n = 29, cutoff band) | 8 | 13 | 27 | +3.4 | 6 | 4 |
+| depth 35 → 40 (n = 29, cutoff band) | 6 | 11 | 19 | +0.4 | 9 | 2 |
+| S2 run (12 threads) vs study depth 30 (n = 50) | 4 | 11 | 20 | – | – | – |
+
+Findings:
+
+1. **The eval does not converge between depth 30 and 40.** Depth 35 → 40 moves about as much as 30 → 35. A root eval at this level is uncertain by about ±10 cp at any depth tested; deeper search buys a different estimate, not a more certain one.
+2. **No systematic bias.** Deeper searches do not push positions towards or away from 0.00 (mean shift +0.4 to +3.4 cp); depth 30 is neither optimistic nor pessimistic.
+3. **Hard cutoffs near ±25 are coin flips for positions within about 10 cp of them.** In the cutoff band, 6 of 29 verdicts change between depth 30 and 40, and 9 between 35 and 40 (examples: 160 +24 → +30, 828673 +12 → +32). This supports the smooth balance curve over a hard cut.
+4. **A different best move is not an error.** Depth 30 and 35 disagree on the best move for 20 of 50 ids, but for 48 of 50 the depth-35 choice is within 10 cp of the best in depth 30's top 5: near-equal moves swapping places.
+5. **Single-thread repeats are exact** (50 of 50 identical). The run-to-run noise in production comes from the 12-thread search (median 4 cp, max 20), about the same size as the depth effect.
+6. **Cost per position on one core:** depth 20 32 s, 25 2.6 min, 30 9.4 min, 35 25 min (2.6× depth 30); depth 40 at multipv 1 14 min.
+
+Decisions:
+
+- **Keep depth 30** for the screen and the trees; going deeper costs 2.6× or more without reducing uncertainty.
+- **Treat a root eval as ±10 cp.** A pool picker marks positions within 10 cp of a cutoff as borderline rather than in or out.
+- **Re-check final tournament pools** (a few hundred positions) with a deeper search or a second engine before use; not needed for the full screen.

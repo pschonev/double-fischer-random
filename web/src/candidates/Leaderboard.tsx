@@ -9,10 +9,16 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { Fragment, type KeyboardEvent } from "react";
 import { PlayerDrawer } from "./PlayerDrawer";
-import { missedHint, type Standing } from "./standings";
+import { missedHint, type RankedBy, type Standing } from "./standings";
 import type { Params } from "./types";
 import type { SortId, View } from "./urlState";
 import type { UpdateView } from "./useView";
@@ -37,23 +43,26 @@ interface ColumnSpec {
 }
 
 const COLUMNS: ColumnSpec[] = [
-  { id: "rank", label: "#", numeric: true, value: (s) => s.scoreRank, text: (s) => String(s.scoreRank) },
-  { id: "player", label: "Player", numeric: false, value: (s) => s.info.name, text: (s) => s.info.name },
-  { id: "elo", label: "FIDE Elo", numeric: true, value: (s) => s.info.fide_elo, text: (s) => String(s.info.fide_elo) },
-  { id: "score", label: "Score", numeric: true, value: (s) => s.result.score, text: (s) => s.result.score.toFixed(1) },
   {
-    id: "events",
-    label: "Events",
+    id: "rank",
+    label: "#",
     numeric: true,
-    value: (s) => s.result.counted.length,
-    text: (s, k) => `${s.result.counted.length}/${k}`,
+    value: (s) => s.scoreRank,
+    text: (s) => String(s.scoreRank),
   },
   {
-    id: "opp",
-    label: "Avg opp",
+    id: "player",
+    label: "Player",
+    numeric: false,
+    value: (s) => s.info.name,
+    text: (s) => s.info.name,
+  },
+  {
+    id: "score",
+    label: "ATPR score",
     numeric: true,
-    value: (s) => s.result.avgOpposition ?? undefined,
-    text: (s) => (s.result.avgOpposition === null ? "—" : s.result.avgOpposition.toFixed(0)),
+    value: (s) => s.result.score,
+    text: (s) => s.result.score.toFixed(1),
   },
   {
     id: "tpr",
@@ -63,20 +72,103 @@ const COLUMNS: ColumnSpec[] = [
     text: (s) => (s.result.tpr12m === null ? "–" : s.result.tpr12m.toFixed(0)),
   },
   {
+    id: "elo",
+    label: "FIDE Elo",
+    numeric: true,
+    value: (s) => s.info.fide_elo,
+    text: (s) => String(s.info.fide_elo),
+  },
+  {
+    id: "events",
+    label: "Events",
+    numeric: true,
+    value: (s) => s.result.counted.length,
+    text: (s, k) => `${s.result.counted.length}/${k}`,
+  },
+  {
     id: "circuit",
     label: "FIDE Circuit",
     numeric: true,
     value: (s) => s.info.fide_circuit_points ?? undefined,
-    text: (s) => (s.info.fide_circuit_points == null ? "–" : s.info.fide_circuit_points.toFixed(1)),
+    text: (s) =>
+      s.info.fide_circuit_points == null
+        ? "–"
+        : s.info.fide_circuit_points.toFixed(1),
   },
   {
-    id: "delta",
-    label: "vs Elo",
+    id: "opp",
+    label: "Avg opp",
     numeric: true,
-    value: (s) => s.delta,
-    text: (s) => (s.delta > 0 ? `+${s.delta}` : String(s.delta)),
+    value: (s) => s.result.avgOpposition ?? undefined,
+    text: (s) =>
+      s.result.avgOpposition === null ? "—" : s.result.avgOpposition.toFixed(0),
   },
 ];
+
+const RANKED_LABELS: Record<Exclude<RankedBy, "score">, string> = {
+  elo: "Elo",
+  events: "Events",
+  opp: "Avg opp",
+  tpr: "TPR",
+  circuit: "Circuit",
+};
+
+/** The rated column the table is sorted by, when that isn't the ATPR score itself. */
+export function rankedBy(
+  sort: View["sort"],
+): Exclude<RankedBy, "score"> | null {
+  const id = sort?.id;
+  return id !== undefined && id in RANKED_LABELS
+    ? (id as Exclude<RankedBy, "score">)
+    : null;
+}
+
+function RankCell({
+  s,
+  by,
+}: {
+  s: Standing;
+  by: Exclude<RankedBy, "score"> | null;
+}) {
+  if (by === null) return <>{s.scoreRank}</>;
+  const rank = s.ranks[by];
+  return <>{rank ?? "–"}</>;
+}
+
+function AtprRankCell({
+  s,
+  by,
+}: {
+  s: Standing;
+  by: Exclude<RankedBy, "score">;
+}) {
+  const other = s.ranks[by];
+  if (other === undefined) return <>{s.scoreRank}</>;
+  const change = other - s.scoreRank;
+  const marker =
+    change > 0 ? (
+      <span className="text-accent-400">▲{change}</span>
+    ) : change < 0 ? (
+      <span className="text-slate-500">▼{-change}</span>
+    ) : (
+      <span className="text-slate-500">=</span>
+    );
+  const title =
+    change === 0
+      ? "Same rank under ATPR"
+      : `ATPR ranks this player ${Math.abs(change)} place${Math.abs(change) === 1 ? "" : "s"} ${change > 0 ? "higher" : "lower"} than ${RANKED_LABELS[by]}`;
+  return (
+    <span
+      title={title}
+      className="inline-flex items-baseline justify-end gap-1"
+    >
+      {s.scoreRank}{" "}
+      <span className="inline-block min-w-[2.5em] text-left text-[10px]">
+        {marker}
+      </span>
+    </span>
+  );
+}
 
 const columnDefs = helper.columns(
   COLUMNS.map((spec) =>
@@ -89,6 +181,9 @@ const columnDefs = helper.columns(
   ),
 );
 
+const TEXT_CELL = "px-1.5 py-1.5 whitespace-nowrap text-slate-200";
+const NUMERIC_CELL = `${TEXT_CELL} text-right tabular-nums`;
+
 const PAGER_BUTTON =
   "inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-700 hover:bg-slate-800 disabled:opacity-30 disabled:hover:bg-transparent";
 
@@ -99,22 +194,23 @@ function cell(spec: ColumnSpec, s: Standing, params: Params) {
     if (hint === null) return spec.text(s, k);
     return (
       <span title={hint.title}>
-        {spec.text(s, k)} <span className="text-[10px] text-slate-500">· {hint.text}</span>
+        {spec.text(s, k)}{" "}
+        <span className="text-[10px] text-slate-500">· {hint.text}</span>
       </span>
     );
   }
   if (spec.id === "player") {
     return (
       <span className="inline-flex items-baseline gap-1.5">
-        {s.info.title && <span className="text-[10px] font-semibold text-accent-400">{s.info.title}</span>}
+        {s.info.title && (
+          <span className="text-[10px] font-semibold text-accent-400">
+            {s.info.title}
+          </span>
+        )}
         <span className="font-semibold">{s.info.name}</span>
         <span className="text-[10px] text-slate-400">{s.info.fed}</span>
       </span>
     );
-  }
-  if (spec.id === "delta") {
-    const tone = s.delta > 0 ? "text-accent-400" : s.delta < 0 ? "text-slate-400" : "text-slate-500";
-    return <span className={tone}>{spec.text(s, k)}</span>;
   }
   return spec.text(s, k);
 }
@@ -123,13 +219,23 @@ interface HeaderProps {
   spec: ColumnSpec;
   sort: View["sort"];
   update: UpdateView;
+  label?: string;
+  sortable?: boolean;
 }
 
-function Header({ spec, sort, update }: HeaderProps) {
+function Header({
+  spec,
+  sort,
+  update,
+  label = spec.label,
+  sortable = true,
+}: HeaderProps) {
   const current = sort !== null && sort.id === spec.id ? sort : null;
-  const direction = current === null ? "none" : current.desc ? "descending" : "ascending";
+  const direction =
+    current === null ? "none" : current.desc ? "descending" : "ascending";
   const onClick = () => {
-    const nextDesc = current === null ? spec.numeric && spec.id !== "rank" : !current.desc;
+    const nextDesc =
+      current === null ? spec.numeric && spec.id !== "rank" : !current.desc;
     update({ sort: { id: spec.id, desc: nextDesc }, page: 0 });
   };
   return (
@@ -140,16 +246,26 @@ function Header({ spec, sort, update }: HeaderProps) {
         spec.numeric ? "text-right" : "text-left"
       }`}
     >
-      <button
-        type="button"
-        onClick={onClick}
-        className={`inline-flex items-center gap-0.5 rounded px-0.5 py-1 hover:text-slate-50 ${spec.numeric ? "flex-row-reverse" : ""}`}
-      >
-        {spec.label}
-        {direction === "ascending" && <ArrowUp className="h-3 w-3" aria-hidden="true" />}
-        {direction === "descending" && <ArrowDown className="h-3 w-3" aria-hidden="true" />}
-        {direction === "none" && <ChevronDown className="h-3 w-3 opacity-40" aria-hidden="true" />}
-      </button>
+      {!sortable ? (
+        <span className="inline-block px-0.5 py-1">{label}</span>
+      ) : (
+        <button
+          type="button"
+          onClick={onClick}
+          className={`inline-flex items-center gap-0.5 rounded px-0.5 py-1 hover:text-slate-50 ${spec.numeric ? "flex-row-reverse" : ""}`}
+        >
+          {label}
+          {direction === "ascending" && (
+            <ArrowUp className="h-3 w-3" aria-hidden="true" />
+          )}
+          {direction === "descending" && (
+            <ArrowDown className="h-3 w-3" aria-hidden="true" />
+          )}
+          {direction === "none" && (
+            <ChevronDown className="h-3 w-3 opacity-40" aria-hidden="true" />
+          )}
+        </button>
+      )}
     </th>
   );
 }
@@ -163,11 +279,20 @@ interface LeaderboardProps {
   showCircuit: boolean;
 }
 
-export function Leaderboard({ rows, total, view, update, params, showCircuit }: LeaderboardProps) {
+export function Leaderboard({
+  rows,
+  total,
+  view,
+  update,
+  params,
+  showCircuit,
+}: LeaderboardProps) {
   const shown = COLUMNS.filter((spec) => spec.id !== "circuit" || showCircuit);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const pageIndex = Math.min(view.page, pageCount - 1);
   const sort = view.sort ?? { id: "rank" as const, desc: false };
+  const by = rankedBy(view.sort);
+  const rankSpec = COLUMNS[0];
   const table = useTable({
     features,
     columns: columnDefs,
@@ -180,7 +305,8 @@ export function Leaderboard({ rows, total, view, update, params, showCircuit }: 
     },
   });
 
-  const toggle = (id: string) => update({ player: view.player === id ? null : id }, true);
+  const toggle = (id: string) =>
+    update({ player: view.player === id ? null : id }, true);
   const onRowKey = (event: KeyboardEvent<HTMLTableRowElement>, id: string) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
@@ -191,12 +317,37 @@ export function Leaderboard({ rows, total, view, update, params, showCircuit }: 
     <div className="min-w-0 space-y-2">
       <div className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-900">
         <table className="w-full border-collapse text-xs">
-          <caption className="sr-only">Candidates qualification leaderboard; select a row to see its events</caption>
+          <caption className="sr-only">
+            Candidates qualification leaderboard; select a row to see its events
+          </caption>
           <thead className="bg-slate-900">
             <tr>
-              {shown.map((spec) => (
-                <Header key={spec.id} spec={spec} sort={view.sort} update={update} />
-              ))}
+              {shown.map((spec) =>
+                spec.id === "rank" && by !== null ? (
+                  <Fragment key="rank">
+                    <Header
+                      spec={rankSpec}
+                      sort={view.sort}
+                      update={update}
+                      label={`# ${RANKED_LABELS[by]}`}
+                      sortable={false}
+                    />
+                    <Header
+                      spec={rankSpec}
+                      sort={view.sort}
+                      update={update}
+                      label="ATPR #"
+                    />
+                  </Fragment>
+                ) : (
+                  <Header
+                    key={spec.id}
+                    spec={spec}
+                    sort={view.sort}
+                    update={update}
+                  />
+                ),
+              )}
             </tr>
           </thead>
           <tbody>
@@ -214,20 +365,34 @@ export function Leaderboard({ rows, total, view, update, params, showCircuit }: 
                       open ? "bg-accent-500/25" : "hover:bg-slate-800/60"
                     }`}
                   >
-                    {shown.map((spec) => (
-                      <td
-                        key={spec.id}
-                        className={`px-1.5 py-1.5 whitespace-nowrap text-slate-200 ${
-                          spec.numeric ? "text-right tabular-nums" : ""
-                        }`}
-                      >
-                        {cell(spec, s, params)}
-                      </td>
-                    ))}
+                    {shown.map((spec) =>
+                      spec.id === "rank" ? (
+                        <Fragment key="rank">
+                          <td className={NUMERIC_CELL}>
+                            <RankCell s={s} by={by} />
+                          </td>
+                          {by !== null && (
+                            <td className={NUMERIC_CELL}>
+                              <AtprRankCell s={s} by={by} />
+                            </td>
+                          )}
+                        </Fragment>
+                      ) : (
+                        <td
+                          key={spec.id}
+                          className={spec.numeric ? NUMERIC_CELL : TEXT_CELL}
+                        >
+                          {cell(spec, s, params)}
+                        </td>
+                      ),
+                    )}
                   </tr>
                   {open && (
                     <tr className="border-b border-slate-800 bg-slate-950/40">
-                      <td colSpan={shown.length} className="p-0">
+                      <td
+                        colSpan={shown.length + (by === null ? 0 : 1)}
+                        className="p-0"
+                      >
                         <PlayerDrawer standing={s} params={params} />
                       </td>
                     </tr>
@@ -237,7 +402,10 @@ export function Leaderboard({ rows, total, view, update, params, showCircuit }: 
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={shown.length} className="px-3 py-6 text-center text-slate-500">
+                <td
+                  colSpan={shown.length + (by === null ? 0 : 1)}
+                  className="px-3 py-6 text-center text-slate-500"
+                >
                   No players match the search
                 </td>
               </tr>

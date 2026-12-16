@@ -2,7 +2,7 @@ import { SLIDERS, TEAM_URL } from "./controls";
 import { DEFAULT_PARAMS } from "./scoring";
 import type { Params } from "./types";
 
-export type SortId = "rank" | "player" | "elo" | "score" | "events" | "opp" | "tpr" | "circuit" | "delta";
+export type SortId = "rank" | "player" | "elo" | "score" | "events" | "opp" | "tpr" | "circuit";
 
 export interface SortState {
   id: SortId;
@@ -18,7 +18,7 @@ export interface View {
   sort: SortState | null;
 }
 
-const SORT_IDS: SortId[] = ["rank", "player", "elo", "score", "events", "opp", "tpr", "circuit", "delta"];
+const SORT_IDS: SortId[] = ["rank", "player", "elo", "score", "events", "opp", "tpr", "circuit"];
 
 function parseSort(raw: string | null): SortState | null {
   if (raw === null) return null;
